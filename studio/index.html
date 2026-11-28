@@ -9166,11 +9166,21 @@ function backTextLayout(Wmm) {
   const Weff = Wmm >= PRINT_PARTS.MISOGI_MM ? Wmm / 2 : Wmm, cos30 = Math.cos(Math.PI / 6);
   const R = (Weff / 2 * cos30 - (LEDGE_MM + BACK_CLEAR_MM)) / cos30;
   const artMM = BACK_SHRINK * 2 * R / (1 + h1 / Math.sqrt(3));
-  const wordMM = F1 * artMM, capMM = capEm * wordMM, logoH = capMM + 0.9 * wordMM, between = 0.3 * wordMM, emMM = em1 * artMM;
-  const margin = Math.max(1.5, artMM * 0.04);
-  return { artMM, wordMM, capMM, logoH, emMM, between, margin, textMM: perEm * emMM,
-           lenMM: artMM + 2 * margin, hMM: logoH + between + emMM + 2 * margin };
+  if (BACK_URL) {
+    const wordMM = F1 * artMM, capMM = capEm * wordMM, logoH = capMM + 0.9 * wordMM, between = 0.3 * wordMM, emMM = em1 * artMM;
+    const margin = Math.max(1.5, artMM * 0.04);
+    return { artMM, wordMM, capMM, logoH, emMM, between, margin, textMM: perEm * emMM,
+             lenMM: artMM + 2 * margin, hMM: logoH + between + emMM + 2 * margin };
+  }
+  /* (28 Nov) No web address (it didn't print cleanly): the name alone, BACK_NAME_GROW times the width it
+     had beside the address, but never more than a hexagon of this size holds inside its ledge. */
+  const hName = capEm * F1 + 0.9 * F1, most = 2 * R / (1 + hName / Math.sqrt(3));
+  const nameMM = Math.min(artMM * BACK_NAME_GROW, most);
+  const wordMM = F1 * nameMM, capMM = capEm * wordMM, logoH = capMM + 0.9 * wordMM, margin = Math.max(1.5, nameMM * 0.04);
+  return { artMM: nameMM, wordMM, capMM, logoH, emMM: 0, between: 0, margin, textMM: 0, most,
+           lenMM: nameMM + 2 * margin, hMM: logoH + 2 * margin };
 }
+let BACK_URL = false, BACK_NAME_GROW = 1;            // (28 Nov) the address off; the name's size, against what it had
 /* Which way the artwork runs on the plan, in radians anticlockwise: west to east on a square, and on a
    hexagon along side 1 (the screen's side 0, as the frame's lettering counts them), its top toward it.
    The hexagon Misogi is the exception: it sits on one tile, so it runs west to east, along the tile joins. */
@@ -9205,6 +9215,7 @@ function drawBackArtUpright(g, L, px, colour) {
   const natural = g.measureText(BACK_WORD_BOT).width, spread = (topW - natural) / (BACK_WORD_BOT.length - 1);
   if ("letterSpacing" in g) { g.letterSpacing = spread + "px"; g.fillText(BACK_WORD_BOT, x0, base2); g.letterSpacing = "0px"; }
   else { let x = x0; for (const ch of BACK_WORD_BOT) { g.fillText(ch, x, base2); x += g.measureText(ch).width + spread; } }
+  if (!L.emMM) return;                               // no address (28 Nov)
   g.font = fontCSS("inter", L.emMM * px); g.textAlign = "center";
   g.fillText(BACK_TEXT, x0 + L.artMM * px / 2, top + (L.logoH + L.between + 0.75 * L.emMM) * px);
 }
@@ -9606,7 +9617,7 @@ function terrainSolid(S, data, W, z0, baseMM, mmPerM, liftMM, cells) {
    it reaches 2 mm in; everywhere else it stays just short of the bottom, so it cuts nothing. */
 function backStamp(S, W, z0, centre) {
   const L = backTextLayout(W), mask = backArtMask(L);
-  const step = clamp(Math.min(L.emMM, L.wordMM) / 60, 0.08, 0.2);
+  const step = clamp(Math.min(L.emMM || L.wordMM, L.wordMM) / 60, 0.08, 0.2);
   const gx = Math.ceil(L.lenMM / step) + 1, gy = Math.ceil(L.hMM / step) + 1;
   const [cx, cy] = centre;
   const X = (i) => (i / (gx - 1) - 0.5) * L.lenMM, Y = (j) => -(0.5 - j / (gy - 1)) * L.hMM;   // about its middle, then turned and set in place
@@ -10224,6 +10235,25 @@ function meshSolid(S, verts, tris) {
 }
 /* The terrain's grid twice over (its surface, and 1 mm under it), with a helper that lays a four-
    cornered face facing the way asked. */
+/* (28 Nov) The ground for the print, no finer than the nozzle can draw: one point every PRINT_STEP_MM.
+   The screen's grid can be several times finer on a small model (0.23 mm apart on a 10 cm one), and every
+   point is two more triangles in the file; real, bumpy ground keeps them all, so a 10 cm model's file
+   reached 14 MB. Resampled smoothly from the screen's heights; larger models, already coarser, are kept. */
+const PRINT_STEP_MM = 0.4;
+function printGrid(data, W) {
+  if (!data || !data.grid) return data;
+  const n = data.n, want = Math.max(2, Math.ceil(W / PRINT_STEP_MM) + 1);
+  if (want >= n) return data;
+  const g = data.grid, out = new Float32Array(want * want), f = (n - 1) / (want - 1);
+  for (let r = 0; r < want; r++) {
+    const y = r * f, y0 = Math.min(n - 2, Math.floor(y)), fy = y - y0;
+    for (let c = 0; c < want; c++) {
+      const x = c * f, x0 = Math.min(n - 2, Math.floor(x)), fx = x - x0, a = y0 * n + x0;
+      out[r * want + c] = (g[a] * (1 - fx) + g[a + 1] * fx) * (1 - fy) + (g[a + n] * (1 - fx) + g[a + n + 1] * fx) * fy;
+    }
+  }
+  return Object.assign({}, data, { n: want, grid: out, printOf: data });
+}
 function gridFaces(data, W, z0, baseMM, mmPerM, liftMM) {
   const n = data.n, step = W / (n - 1), N = n * n, verts = new Float64Array(N * 6);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -10425,7 +10455,7 @@ async function buildPrintFile(opts) {
     say(true, "Getting your model ready…", 15);
     await backArtReady();                            // the logo on the back needs its mark and lettering in
     await new Promise((r) => setTimeout(r, 30));
-    const data = current, G = three.geom, W = frameVals.modelMM, k = W / WORLD;   // k = mm per model unit
+    const W = frameVals.modelMM, data = printGrid(current, W), G = three.geom, k = W / WORLD;   // k = mm per model unit
     const withFrame = $("stlFrame").checked && $("showFrame").checked;   // only a frame that was asked for
     const z0 = withFrame ? frameVals.d : 0, baseMM = Math.abs(G.baseY) * k;
     const toSTL = (x, y, z) => [(x + WORLD / 2) * k, (WORLD / 2 - z) * k, z0 + baseMM + y * k];
