@@ -108,6 +108,10 @@ summary{cursor:pointer}
 .hero__callout-k{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#E4572E}
 .hero__callout-v{font-size:18px;font-weight:700;color:#FFFFFF}
 .hero__callout-s{font-size:13px;color:#9FB3C8}
+.hero__callout-line--short{top:-75px;height:70px}.hero__callout-box--short{top:-115px}   /* the Matterhorn's summit is near the picture's top: a shorter line keeps its label clear of the banner */
+@media (min-width:821px) and (max-height:860px){   /* short screens: the label sits out to the right of the summit instead of above it */
+  .hero__callout-line--short{top:-.5px;left:8px;width:56px;height:1px;background:linear-gradient(90deg,#FFFFFF,rgba(255,255,255,0))}
+  .hero__callout-box--short{left:72px;top:-34px}}
 @media (prefers-reduced-motion:no-preference){
   .hero__callout{opacity:0;animation:hero-fade .6s .6s forwards}}
 @keyframes hero-fade{to{opacity:1}}
@@ -118,7 +122,8 @@ summary{cursor:pointer}
   .cta.hero__cta{margin-top:24px}
   .hero__fig{max-width:none;margin-top:84px}   /* room above the model for the summit label */
   .hero__callout-line{top:-70px;height:65px}
-  .hero__callout-box{left:auto;right:14px;top:-100px;align-items:flex-end;text-align:right}}
+  .hero__callout-box{left:auto;right:14px;top:-100px;align-items:flex-end;text-align:right}
+  .hero__callout-box--short{left:14px;right:auto;align-items:flex-start;text-align:left}}   /* summit near the left: label to its right */
 /* Phones: the model sits between the headline and the line under it, with the button last. The
    text block steps aside (display:contents) so its three parts can be ordered around the picture. */
 @media (max-width:640px){
@@ -380,8 +385,8 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 <a class="cta hero__cta" href="/studio/">Start designing</a>
 </div>
 <figure class="hero__fig">
-<img class="hero__model" src="/brand/hero-machame-framed.webp" width="1100" height="869" alt="A 25 cm 3D-printed terrain model of Kilimanjaro in a black frame, the 7-day Machame route printed on it in red, the frame lettered Mount Kilimanjaro - 5,895M and 7-day Machame Route - 56 km">
-<figcaption class="hero__callout" style="left:78.23%;top:11.30%"><span class="hero__callout-dot"></span><span class="hero__callout-line"></span><span class="hero__callout-box"><span class="hero__callout-k">Uhuru Peak&nbsp;&nbsp; 5,895 m</span><span class="hero__callout-v">7-day Machame route</span><span class="hero__callout-s">56 km&nbsp;&nbsp; 4,095 m of elevation gain</span></span></figcaption>
+<img class="hero__model" src="/brand/hero-hornli.webp" width="858" height="731" alt="A 25 cm 3D-printed terrain model of the Matterhorn, the Hörnli Ridge route from the Hörnli Hut to the 4,478 m summit traced on it in red">
+<figcaption class="hero__callout" style="left:14.10%;top:2.33%"><span class="hero__callout-dot"></span><span class="hero__callout-line hero__callout-line--short"></span><span class="hero__callout-box hero__callout-box--short"><span class="hero__callout-k">Matterhorn&nbsp;&nbsp; 4,478 m</span><span class="hero__callout-v">Hörnli Ridge</span><span class="hero__callout-s">1,220 m from the Hörnli Hut</span></span></figcaption>
 </figure>
 </div>
 </section>
