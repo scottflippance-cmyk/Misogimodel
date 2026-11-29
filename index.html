@@ -89,6 +89,7 @@ summary{cursor:pointer}
 .hero__inner{position:relative;max-width:1200px;margin:0 auto;min-height:calc(100svh - 108px);box-sizing:border-box;padding:clamp(40px,8vh,96px) 24px 48px;
   display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;gap:24px 40px}
 .hero__text{display:flex;flex-direction:column;align-items:flex-start;align-self:start;margin-top:6vh}   /* in the upper third, on the logo's left edge */
+@media (min-width:821px){.hero__text{transform:translateX(calc(-1 * min(10%, max(0px, (100vw - 1200px) / 4 - 8px))))}}   /* (29 Nov) on computers the headline sits 10% of its width further left, but never further left than the logo */
 /* The kicker line has gone; the headline sits 10px higher than it did under it (the kicker took 31px),
    and the button stays where it was. */
 .hero__title{margin:21px 0 0;font-size:clamp(42px,5.4vw,80px);line-height:1.02;letter-spacing:-.035em;font-weight:700;color:#FFFFFF}
@@ -112,6 +113,9 @@ summary{cursor:pointer}
 @media (min-width:821px){
   .hero__callout-line--short{top:-.5px;left:8px;width:56px;height:1px;background:linear-gradient(90deg,#FFFFFF,rgba(255,255,255,0))}
   .hero__callout-box--short{left:72px;top:-34px}}
+@media (min-width:821px) and (max-width:960px){   /* narrow computer windows: a shorter line and a label that may wrap, so it stays on screen */
+  .hero__callout-line--short{width:28px}
+  .hero__callout-box--short{left:40px;white-space:normal;width:max-content;max-width:150px}}
 @media (prefers-reduced-motion:no-preference){
   .hero__callout{opacity:0;animation:hero-fade .6s .6s forwards}}
 @keyframes hero-fade{to{opacity:1}}
@@ -387,8 +391,8 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 <a class="cta hero__cta" href="/studio/">Start designing</a>
 </div>
 <figure class="hero__fig">
-<img class="hero__model" src="/brand/hero-hornli-ridge.webp" width="724" height="739" alt="A 25 cm 3D-printed terrain model of the Matterhorn, the Hörnli Ridge route climbing towards you from the Hörnli Hut to the 4,478 m summit, traced on it in red">
-<figcaption class="hero__callout" style="left:52.62%;top:2.57%"><span class="hero__callout-dot"></span><span class="hero__callout-line hero__callout-line--short"></span><span class="hero__callout-box hero__callout-box--short"><span class="hero__callout-k">Matterhorn&nbsp;&nbsp; 4,478 m</span><span class="hero__callout-v">Hörnli Ridge</span><span class="hero__callout-s">1,220 m from the Hörnli Hut</span></span></figcaption>
+<img class="hero__model" src="/brand/hero-hornli-framed.webp" width="726" height="735" alt="A 25 cm 3D-printed terrain model of the Matterhorn in a black frame engraved HÖRNLI RIDGE, a real climb up the Hörnli Ridge to the 4,478 m summit traced on it in red">
+<figcaption class="hero__callout" style="left:52.89%;top:2.45%"><span class="hero__callout-dot"></span><span class="hero__callout-line hero__callout-line--short"></span><span class="hero__callout-box hero__callout-box--short"><span class="hero__callout-k">Matterhorn&nbsp;&nbsp; 4,478 m</span><span class="hero__callout-v">Hörnli Ridge</span><span class="hero__callout-s">1,894 m from Schwarzsee</span></span></figcaption>
 </figure>
 </div>
 </section>
