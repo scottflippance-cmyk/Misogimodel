@@ -83,8 +83,8 @@ summary{cursor:pointer}
 /* The opening screen, "topo night": deep navy with faint glowing contour rings round the model, the
    words at the top left in white with a gold button under them, and the model on the right with
    the real 7-day Machame route (from its GPX file) printed on it, rendered in the studio. */
-.hero{position:relative;overflow:hidden;color:#FFFFFF;background:linear-gradient(180deg,rgba(14,24,40,0) calc(100% - 380px),rgba(14,24,40,.35) calc(100% - 240px),rgba(14,24,40,.8) calc(100% - 100px),#0E1828),radial-gradient(1200px 700px at 72% 60%,#1B2B45,#0A1220 70%)}   /* its foot settles to the How it works band's blue */
-.hero__topo{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#5FA8D3;stroke-width:1;opacity:.32;stroke-linejoin:round;shape-rendering:geometricPrecision}
+.hero{position:relative;z-index:1;overflow:visible;color:#FFFFFF;background:linear-gradient(180deg,rgba(14,24,40,0) calc(100% - 380px),rgba(14,24,40,.35) calc(100% - 240px),rgba(14,24,40,.8) calc(100% - 100px),#0E1828),radial-gradient(1200px 700px at 72% 60%,#1B2B45,#0A1220 70%)}   /* its foot settles to the How it works band's blue */
+.hero__topo{position:absolute;inset:0;width:100%;height:100%;clip-path:inset(0);fill:none;stroke:#5FA8D3;stroke-width:1;opacity:.32;stroke-linejoin:round;shape-rendering:geometricPrecision}
 .hero__topo .i{stroke-width:2}
 .hero__inner{position:relative;max-width:1200px;margin:0 auto;min-height:calc(100svh - 108px);box-sizing:border-box;padding:clamp(40px,8vh,96px) 24px 48px;
   display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;gap:24px 40px}
@@ -108,8 +108,8 @@ summary{cursor:pointer}
 .hero__callout-k{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#E4572E}
 .hero__callout-v{font-size:18px;font-weight:700;color:#FFFFFF}
 .hero__callout-s{font-size:13px;color:#9FB3C8}
-.hero__callout-line--short{top:-75px;height:70px}.hero__callout-box--short{top:-115px}   /* the Matterhorn's summit is near the picture's top: a shorter line keeps its label clear of the banner */
-@media (min-width:821px) and (max-height:860px){   /* short screens: the label sits out to the right of the summit instead of above it */
+/* (29 Nov) the Matterhorn's summit is at the very top of the picture: on computers its label sits beside the peak, not above it, so it never runs under the banner */
+@media (min-width:821px){
   .hero__callout-line--short{top:-.5px;left:8px;width:56px;height:1px;background:linear-gradient(90deg,#FFFFFF,rgba(255,255,255,0))}
   .hero__callout-box--short{left:72px;top:-34px}}
 @media (prefers-reduced-motion:no-preference){
@@ -123,7 +123,9 @@ summary{cursor:pointer}
   .hero__fig{max-width:none;margin-top:84px}   /* room above the model for the summit label */
   .hero__callout-line{top:-70px;height:65px}
   .hero__callout-box{left:auto;right:14px;top:-100px;align-items:flex-end;text-align:right}
-  .hero__callout-box--short{left:14px;right:auto;align-items:flex-start;text-align:left}}   /* summit near the left: label to its right */
+  .hero__callout-box--short{left:10px;right:auto;align-items:flex-start;text-align:left;white-space:normal;width:max-content;max-width:min(200px,calc(50vw - 32px))}
+  .hero__callout-box--short .hero__callout-k{white-space:nowrap;letter-spacing:.1em;font-size:11px}}
+@media (max-width:380px){.hero__callout-box--short .hero__callout-k{letter-spacing:.04em;font-size:10px}}   /* (29 Nov) phones: the Matterhorn's label runs right of the summit, away from the headline */
 /* Phones: the model sits between the headline and the line under it, with the button last. The
    text block steps aside (display:contents) so its three parts can be ordered around the picture. */
 @media (max-width:640px){
@@ -256,7 +258,7 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
   .size-card:first-child{transform-origin:left center}
   .size-card:last-child{transform-origin:right center}}
 /* How it works: a dark band straight under the hero, three steps joined by a dashed route */
-.how{scroll-margin-top:-26px;color:#fff;background:linear-gradient(180deg,#0E1828 0,rgba(14,24,40,.6) 90px,rgba(14,24,40,0) 240px),radial-gradient(900px 300px at 50% 46%,#17263D 0%,#0E1828 60%,#0B0E12 100%)}
+.how{scroll-margin-top:-26px;color:#fff;position:relative;z-index:0;margin-top:-1px;background:linear-gradient(180deg,#0E1828 0,#0E1828 160px,rgba(14,24,40,0) 420px),radial-gradient(900px 340px at 50% 70%,#17263D 0%,#0E1828 60%,#0B0E12 100%)}   /* (29 Nov, option D) plain navy where the hero ends, the model's glow carries on over it, then How it works' own glow fades in lower down: no line */
 /* the hero's contour lines fade out over their last 140 px, so the hero runs on into the band with no edge; only the lines fade, never the words, button or model */
 .hero__topo{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 420px),rgba(0,0,0,.55) calc(100% - 250px),rgba(0,0,0,.15) calc(100% - 100px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 420px),rgba(0,0,0,.55) calc(100% - 250px),rgba(0,0,0,.15) calc(100% - 100px),transparent)}
 .how .in{max-width:1200px;margin:0 auto;padding:56px 24px 60px}
@@ -385,8 +387,8 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 <a class="cta hero__cta" href="/studio/">Start designing</a>
 </div>
 <figure class="hero__fig">
-<img class="hero__model" src="/brand/hero-hornli.webp" width="858" height="731" alt="A 25 cm 3D-printed terrain model of the Matterhorn, the Hörnli Ridge route from the Hörnli Hut to the 4,478 m summit traced on it in red">
-<figcaption class="hero__callout" style="left:14.10%;top:2.33%"><span class="hero__callout-dot"></span><span class="hero__callout-line hero__callout-line--short"></span><span class="hero__callout-box hero__callout-box--short"><span class="hero__callout-k">Matterhorn&nbsp;&nbsp; 4,478 m</span><span class="hero__callout-v">Hörnli Ridge</span><span class="hero__callout-s">1,220 m from the Hörnli Hut</span></span></figcaption>
+<img class="hero__model" src="/brand/hero-hornli-ridge.webp" width="724" height="739" alt="A 25 cm 3D-printed terrain model of the Matterhorn, the Hörnli Ridge route climbing towards you from the Hörnli Hut to the 4,478 m summit, traced on it in red">
+<figcaption class="hero__callout" style="left:52.62%;top:2.57%"><span class="hero__callout-dot"></span><span class="hero__callout-line hero__callout-line--short"></span><span class="hero__callout-box hero__callout-box--short"><span class="hero__callout-k">Matterhorn&nbsp;&nbsp; 4,478 m</span><span class="hero__callout-v">Hörnli Ridge</span><span class="hero__callout-s">1,220 m from the Hörnli Hut</span></span></figcaption>
 </figure>
 </div>
 </section>

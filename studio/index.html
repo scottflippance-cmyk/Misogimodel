@@ -4285,6 +4285,7 @@ function initThree() {
   const PHI_MAX = Math.PI - 0.05;
   const place = () => {
     ctrl.phi = clamp(ctrl.phi, 0.05, PHI_MAX);
+    if (!Number.isFinite(ctrl.radius)) ctrl.radius = 190;   // (29 Nov) never lose the model to a missing distance
     ctrl.radius = clamp(ctrl.radius, 40, 420);     // far enough to see it all, not so far it disappears
     const lim = WORLD * 0.75;                        // don't let panning lose the model
     ctrl.target.x = clamp(ctrl.target.x, -lim, lim); ctrl.target.z = clamp(ctrl.target.z, -lim, lim);
@@ -10755,7 +10756,7 @@ async function encodeDesign(st) {
    42° down onto it, taken at 4:3 (the shape of the "Your model" box and the basket's pictures) and aimed
    at the middle of the whole model, frame and base included, sized so it spans SNAP_FILL of the picture
    either way: even space round it. The customer's own view and the viewer's size are put back after. */
-const SNAP_VIEW = { theta: 0.3, phi: 0.84 }, SNAP_SIZE = [1200, 900], SNAP_FILL = 0.86;
+const SNAP_VIEW = { theta: 0.3, phi: 0.84, radius: 190 }, SNAP_SIZE = [1200, 900], SNAP_FILL = 0.86;
 function snapshotModel() {
   const t = three; if (!t || !t.renderer || !t.scene || !t.camera) return "";
   const c = t.ctrl, was = c && { theta: c.theta, phi: c.phi, radius: c.radius, target: c.target.clone() };
