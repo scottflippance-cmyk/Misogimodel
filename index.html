@@ -83,7 +83,7 @@ summary{cursor:pointer}
 /* The opening screen, "topo night": deep navy with faint glowing contour rings round the model, the
    words at the top left in white with a gold button under them, and the model on the right with
    the real 7-day Machame route (from its GPX file) printed on it, rendered in the studio. */
-.hero{position:relative;overflow:hidden;color:#FFFFFF;background:linear-gradient(180deg,rgba(14,24,40,0) calc(100% - 140px),#0E1828),radial-gradient(1200px 700px at 72% 60%,#1B2B45,#0A1220 70%)}   /* its foot settles to the How it works band's blue */
+.hero{position:relative;overflow:hidden;color:#FFFFFF;background:linear-gradient(180deg,rgba(14,24,40,0) calc(100% - 380px),rgba(14,24,40,.35) calc(100% - 240px),rgba(14,24,40,.8) calc(100% - 100px),#0E1828),radial-gradient(1200px 700px at 72% 60%,#1B2B45,#0A1220 70%)}   /* its foot settles to the How it works band's blue */
 .hero__topo{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#5FA8D3;stroke-width:1;opacity:.32;stroke-linejoin:round;shape-rendering:geometricPrecision}
 .hero__topo .i{stroke-width:2}
 .hero__inner{position:relative;max-width:1200px;margin:0 auto;min-height:calc(100svh - 108px);box-sizing:border-box;padding:clamp(40px,8vh,96px) 24px 48px;
@@ -251,9 +251,9 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
   .size-card:first-child{transform-origin:left center}
   .size-card:last-child{transform-origin:right center}}
 /* How it works: a dark band straight under the hero, three steps joined by a dashed route */
-.how{scroll-margin-top:-26px;color:#fff;background:linear-gradient(180deg,#0E1828 0,rgba(14,24,40,0) 90px),radial-gradient(900px 300px at 50% 46%,#17263D 0%,#0E1828 60%,#0B0E12 100%)}
+.how{scroll-margin-top:-26px;color:#fff;background:linear-gradient(180deg,#0E1828 0,rgba(14,24,40,.6) 90px,rgba(14,24,40,0) 240px),radial-gradient(900px 300px at 50% 46%,#17263D 0%,#0E1828 60%,#0B0E12 100%)}
 /* the hero's contour lines fade out over their last 140 px, so the hero runs on into the band with no edge; only the lines fade, never the words, button or model */
-.hero__topo{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 140px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 140px),transparent)}
+.hero__topo{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 420px),rgba(0,0,0,.55) calc(100% - 250px),rgba(0,0,0,.15) calc(100% - 100px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 420px),rgba(0,0,0,.55) calc(100% - 250px),rgba(0,0,0,.15) calc(100% - 100px),transparent)}
 .how .in{max-width:1200px;margin:0 auto;padding:56px 24px 60px}
 .how h2{margin:0;font-size:36px;letter-spacing:-.03em;font-weight:700;text-align:center}
 .how ol{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;position:relative}
