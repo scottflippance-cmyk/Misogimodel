@@ -12,7 +12,8 @@
                                            priced again; a Stripe Checkout page (address, payment) is
                                            opened for the lot and its address handed back.
      Newsletter:
-       POST /api/newsletter                { email, firstName? }. Adds the address to Resend's contacts; the first
+       GET  /api/newsletter                { turnstile: site key or null }: whether the sign-up box shows the bot check.
+       POST /api/newsletter                { email, firstName?, turnstile? }. Adds the address to Resend's contacts; the first
                                            time, emails them a welcome and you a note.
      Unsubscribing:
        GET  /api/unsubscribe?email=&token= a page asking them to confirm; POST (its button, or a mail
@@ -47,6 +48,9 @@
                             ORDER_EMAIL_TO), each from a Resend template you can edit there
      NEWS_WELCOME_TEMPLATE  optional; the welcome's template, default newsletter-welcome
      NEWS_NOTE_TEMPLATE     optional; the note's template, default newsletter-signup-note
+     TURNSTILE_SITE_KEY     optional, with TURNSTILE_SECRET: Cloudflare Turnstile on the newsletter box, an
+     TURNSTILE_SECRET       invisible check that a person, not a bot, is signing up. The site key isn't secret
+                            (the page is given it); the secret key is. Without both, sign-ups work as before.
      ACCESS_TEAM_DOMAIN     the admin page's lock: your Cloudflare Zero Trust team domain, e.g. you.cloudflareaccess.com
      ACCESS_AUD             and the Access application's Audience (AUD) tag. Without both, every admin
                             request is refused. Neither is secret.
@@ -81,15 +85,34 @@ const ID = /^[0-9a-f-]{36}$/;
 /* Newsletter sign-up. Needs only RESEND_CONTACTS_KEY, so it works before ordering is switched on.
    It is a key of its own: adding contacts needs a full-access Resend key, and the order emails
    keep their sending-only one.
-   A hidden "website" box catches bots: a person never sees it, a bot fills every box it finds. */
+   A hidden "website" box catches bots: a person never sees it, a bot fills every box it finds.
+   (29 Nov) Also turned away: addresses at the domains kept for examples and testing, which can never
+   receive mail (a scanner signed up victim-…@example.com; its welcome email would only bounce, and
+   bounces count against the sending address), and, once TURNSTILE_SECRET is set, any sign-up
+   without a good Turnstile token from the page. */
 const EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
+const NO_MAIL = /@(?:[^@]+\.)?(?:example\.(?:com|net|org)|[^@.]+\.(?:test|invalid|example|localhost))$|@(?:[^@]+\.)?(?:test|invalid|example|localhost)$/i;
+const looksReal = (email) => !NO_MAIL.test(email);
+async function turnstileOk(env, token, ip) {
+  if (!env.TURNSTILE_SECRET) return true;                     // not set up: sign-ups work as before
+  if (!token || typeof token !== "string" || token.length > 2048) return false;
+  try {
+    const form = new FormData(); form.append("secret", env.TURNSTILE_SECRET); form.append("response", token);
+    if (ip) form.append("remoteip", ip);
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+    const v = await r.json().catch(() => ({}));
+    return !!(r.ok && v && v.success === true);
+  } catch (e) { return false; }
+}
 async function newsletter(request, env) {
   if (!env.RESEND_CONTACTS_KEY) return fail(503, "Newsletter sign-up isn't switched on just yet");
   let body;
   try { body = await request.json(); } catch (e) { return fail(400, "That didn't come through properly."); }
   if (body && body.website) return json({ ok: true });  // a bot: thank it, keep nothing
   const email = String((body && body.email) || "").trim().toLowerCase();
-  if (email.length > 254 || !EMAIL.test(email)) return fail(400, "That email address doesn't look quite right.");
+  if (email.length > 254 || !EMAIL.test(email) || !looksReal(email)) return fail(400, "That email address doesn't look quite right.");
+  if (!(await turnstileOk(env, body && body.turnstile, request.headers.get("CF-Connecting-IP"))))
+    return fail(403, "We couldn't check you're not a robot. Please reload the page and try again.");
   const added = await addContact(env, email, body && body.firstName, "newsletter");
   if (!added) return fail(502, "We couldn't sign you up just now. Please try again in a little while.");
   if (added === "new") await signupEmails(env, email, body && body.firstName, new URL(request.url).origin, "website");
@@ -911,6 +934,7 @@ export async function onRequest(context) {
     try { return await adminRoute(request, env, parts, m); } catch (err) { return fail(500, "The settings couldn't be saved: " + (err && err.message ? err.message : "unknown")); }
   }
   if (parts[0] === "newsletter" && parts.length === 1) {       // needs none of the ordering set-up
+    if (m === "GET") return json({ turnstile: env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? String(env.TURNSTILE_SITE_KEY) : null });   // the page asks whether to show the check
     if (m !== "POST") return fail(405, "Not allowed.");
     try { return await newsletter(request, env); } catch (err) { return fail(502, "We couldn't sign you up just now. Please try again in a little while."); }
   }

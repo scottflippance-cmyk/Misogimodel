@@ -59,6 +59,7 @@ summary{cursor:pointer}
   padding:12px 22px;cursor:pointer}
 .news-form__go:hover{background:#E6E9EE}
 .news-form__go[disabled]{opacity:.6;cursor:default}
+.news-form__check:not(:empty){margin-top:10px}   /* (29 Nov) Cloudflare Turnstile: invisible unless it needs a person to tick */
 .news-form__msg{margin:10px 0 0;min-height:1.4em;font-size:14px;color:#C3C9D1}
 .news-form__msg[data-ok="true"]{color:#FFFFFF}
 /* Narrower screens: a smaller mountain, and the name shrinks with the window so the two still fit side by side. */
@@ -857,10 +858,31 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 (() => {
   /* Both sign-up forms (the footer's and the pop-up's) work the same way: check the address here,
      send it (with a first name, if the form asks for one) and say how it went. */
+  /* (29 Nov) Bot check: when the site has Cloudflare Turnstile set up, /api/newsletter says so and gives
+     its site key; each form then carries an invisible check, and its token goes with the sign-up. */
+  let tsKey = null, tsLoading = null;
+  const tsLoad = () => tsLoading || (tsLoading = new Promise((done) => {
+    window.__misogiTs = () => done(window.turnstile || null);
+    const sc = document.createElement("script"); sc.async = true; sc.onerror = () => done(null);
+    sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__misogiTs";
+    document.head.appendChild(sc);
+  }));
   const wire = (form) => {
     const msg = form.parentElement.querySelector(".news-form__msg"), btn = form.querySelector("button[type=submit]"),
           box = form.querySelector("input[type=email]"), name = form.querySelector("input[name=firstName]");
     const say = (text, good) => { msg.textContent = text; msg.dataset.ok = String(!!good); };
+    let ts = null, wid = null, token = "";
+    form.addTurnstile = async () => {
+      if (wid !== null || !tsKey) return;
+      ts = await tsLoad(); if (!ts) return;
+      const holder = document.createElement("div"); holder.className = "news-form__check"; form.after(holder);
+      wid = ts.render(holder, { sitekey: tsKey, appearance: "interaction-only", action: "newsletter",
+        callback: (t) => { token = t; }, "expired-callback": () => { token = ""; }, "error-callback": () => { token = ""; } });
+    };
+    const tokenSoon = async () => {           // a token usually arrives in a second or two; wait up to 10
+      for (let i = 0; i < 40 && !token; i++) await new Promise((r) => setTimeout(r, 250));
+      return token;
+    };
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = box.value.trim();
@@ -869,15 +891,24 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
       try {
         const body = { email, website: form.elements.website.value };
         if (name && name.value.trim()) body.firstName = name.value.trim();
+        if (wid !== null) {
+          const t = await tokenSoon();
+          if (!t) { say("Please tick the box below to show you're not a robot, then sign up again."); btn.disabled = false; return; }
+          body.turnstile = t;
+        }
         const r = await fetch("/api/newsletter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
         const b = await r.json().catch(() => ({}));
         if (r.ok) { say("Thanks, you're on the list.", true); form.reset(); form.dispatchEvent(new CustomEvent("signed-up")); }
         else say(b.error || "We couldn't sign you up just now. Please try again in a little while.");
       } catch (err) { say("We couldn't sign you up just now. Please try again in a little while."); }
+      if (wid !== null) { token = ""; try { ts.reset(wid); } catch (err) {} }   // a token is good for one sign-up only
       btn.disabled = false;
     });
   };
   document.querySelectorAll(".news-form").forEach(wire);
+  fetch("/api/newsletter").then((r) => (r.ok ? r.json() : {})).then((c) => {
+    if (c && typeof c.turnstile === "string" && c.turnstile) { tsKey = c.turnstile; document.querySelectorAll(".news-form").forEach((f) => f.addTurnstile && f.addTurnstile()); }
+  }).catch(() => {});
 
   // the admin page's settings (fetched once by /site-text.js): its prices, and its questions if it has any
   const site = window.MISOGI_SITE || Promise.resolve(null);
