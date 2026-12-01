@@ -146,7 +146,11 @@ export const DEFAULT_SETTINGS = {
     extras: { route: 200, frame: 800, icon: 100 },
     maxIcons: 3,
     colours: { 1: 0, 2: 500, 3: 750, 4: 1000 },
-    shipping: [{ id: "uk-standard", price: 395, on: true }, { id: "uk-express", price: 795, on: true }],
+    /* (1 Dec) Delivery: each option's name, delivery time (working days, from and to) and price are
+       set on the admin page; the third starts switched off. The ids never change (baskets remember them). */
+    shipping: [{ id: "uk-standard", label: "UK standard", days: [3, 5], price: 395, on: true },
+               { id: "uk-express", label: "UK express", days: [1, 2], price: 795, on: true },
+               { id: "uk-nextday", label: "UK next day", days: [1, 1], price: 1295, on: false }],
     freeDelivery: { on: false, threshold: 7500, shippingId: "uk-standard" },
   },
   /* Each email: whether it's sent, and who else gets a copy (see EMAILS). */
@@ -168,6 +172,26 @@ const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").re
 /* Anything the admin page (or anyone) sends is checked and tidied into exactly this shape: unknown
    fields dropped, colours as #RRGGBB, prices whole pence, a colour way only ever naming filaments
    that exist. What can't be read falls back to the default, never to nothing. */
+/* (1 Dec) A delivery option's name: plain words, one line, up to 40 characters; empty keeps the old one.
+   Its delivery time: whole working days, 1 to 30, the first no more than the second. */
+export const SHIP_NAME_MAX = 40, SHIP_DAYS_MAX = 30;
+function shipLabelOf(v, fallback) {
+  const t = typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, SHIP_NAME_MAX).trim() : "";
+  return t || fallback;
+}
+function daysOf(v, fallback) {
+  const n = (x) => { const k = Math.round(Number(x)); return Number.isFinite(k) && k >= 1 && k <= SHIP_DAYS_MAX ? k : null; };
+  const a = Array.isArray(v) ? n(v[0]) : null, b = Array.isArray(v) ? n(v[1]) : null;
+  if (a == null || b == null) return fallback.slice();
+  return a <= b ? [a, b] : [b, a];
+}
+/* How a delivery time reads to customers: "3–5 working days", "2 working days", "Next working day". */
+export function daysText(days) {
+  const [a, b] = days || [];
+  if (a === 1 && b === 1) return "Next working day";
+  if (a === b) return a + " working day" + (a === 1 ? "" : "s");
+  return a + "–" + b + " working days";
+}
 export function sanitise(input) {
   const s = input && typeof input === "object" ? input : {}, d = DEFAULT_SETTINGS, out = { version: 3 };
   const older = !(s.version >= 3);                     // saved before the parts were split up: shrubs and 3D trees went with the woods
@@ -264,7 +288,8 @@ export function sanitise(input) {
   const extras = {}; for (const k of Object.keys(dp.extras)) extras[k] = pence((p.extras || {})[k], dp.extras[k]);
   const colours = {}; for (const k of Object.keys(dp.colours)) colours[k] = pence((p.colours || {})[k], dp.colours[k]);
   const ship = dp.shipping.map((def) => { const g = (Array.isArray(p.shipping) ? p.shipping : []).find((x) => x && x.id === def.id) || {};
-    return { id: def.id, price: pence(g.price, def.price), on: bool(g.on, def.on) }; });
+    const days = daysOf(g.days, def.days);
+    return { id: def.id, label: shipLabelOf(g.label, def.label), days, price: pence(g.price, def.price), on: bool(g.on, def.on) }; });
   if (!ship.some((x) => x.on)) ship[0].on = true;
   const fd = p.freeDelivery || {}, dfd = dp.freeDelivery;
   out.prices = { placeholder: bool(p.placeholder, dp.placeholder), sizes, extras,
@@ -302,7 +327,7 @@ export function publicView(settings) {
       sizes: Object.fromEntries(Object.entries(p.sizes).filter(([, z]) => z.on).map(([k, z]) => [k, z.price])),
       extras: clone(p.extras), maxIcons: p.maxIcons, colours: clone(p.colours),
       schemeColours: Object.fromEntries(s.colourWays.map((c) => [c.key, c.slots.length])),
-      shipping: p.shipping.filter((x) => x.on).map(({ id, price }) => ({ id, price })),
+      shipping: p.shipping.filter((x) => x.on).map(({ id, label, days, price }) => ({ id, label, note: daysText(days), days: days.slice(), price })),
       freeDelivery: p.freeDelivery.on ? { threshold: p.freeDelivery.threshold, shippingId: p.freeDelivery.shippingId } : null,
     },
   };
@@ -318,8 +343,11 @@ export function applyToPricing(P, view) {
   for (const k of Object.keys(P.colours)) if (v.colours[k] != null) P.colours[k].price = v.colours[k];
   P.schemeColours = clone(v.schemeColours);
   P.maxIcons = v.maxIcons;
-  P.shipping = P.shipping.filter((x) => v.shipping.some((y) => y.id === x.id))
-    .map((x) => ({ ...x, price: v.shipping.find((y) => y.id === x.id).price }));
+  // (1 Dec) the options on offer, in the admin page's order, with its names, delivery times and prices
+  P.shipping = v.shipping.map((y) => { const x = P.shipping.find((z) => z.id === y.id) || {};
+    const days = Array.isArray(y.days) && y.days.length === 2 ? y.days.slice() : x.days;
+    return { ...x, id: y.id, label: y.label || x.label, note: y.note || (days ? daysText(days) : x.note), days, price: y.price }; })
+    .filter((x) => x.label && Array.isArray(x.days));
   P.freeDelivery = v.freeDelivery && P.shipping.some((x) => x.id === v.freeDelivery.shippingId) ? clone(v.freeDelivery) : null;
   return P;
 }
@@ -365,6 +393,20 @@ export function checkSettings(input) {
       if (seenC.has(id)) add(key, nameOf(f.name) + " is in the " + what.toLowerCase() + " colours twice."); seenC.add(id);
     });
   }
+  // (1 Dec) delivery options: each needs a name and a delivery time in whole working days, from no later than to
+  const ships = s.prices && Array.isArray(s.prices.shipping) ? s.prices.shipping : [], seenS = new Map();
+  ships.forEach((x, i) => {
+    if (!x || typeof x !== "object") return;
+    const nm = typeof x.label === "string" ? x.label.replace(/\s+/g, " ").trim() : null, who = nm || "Delivery option " + (i + 1);
+    if (x.label !== undefined && !nm) add("prices", "Delivery option " + (i + 1) + " needs a name.");
+    if (nm && nm.length > SHIP_NAME_MAX) add("prices", who + ": the name can be at most " + SHIP_NAME_MAX + " characters.");
+    if (nm) { const k = nm.toLowerCase(); if (seenS.has(k)) add("prices", "Two delivery options are both called " + nm + ". Give each its own name."); seenS.set(k, i); }
+    if (x.days !== undefined) {
+      const d = Array.isArray(x.days) ? x.days : [], whole = (v) => Number.isInteger(v) && v >= 1 && v <= SHIP_DAYS_MAX;
+      if (!whole(d[0]) || !whole(d[1])) add("prices", who + ": the delivery time needs whole working days, from 1 to " + SHIP_DAYS_MAX + ".");
+      else if (d[0] > d[1]) add("prices", who + ": the delivery time's first number can't be more than its second.");
+    }
+  });
   if (Array.isArray(s.faqs)) s.faqs.forEach((f, i) => {
     if (!textOf(f && f.q, 200, false)) add("faqs", "Question " + (i + 1) + " needs a question.");
     if (!textOf(f && f.a, 3000, true)) add("faqs", "Question " + (i + 1) + " needs an answer.");
@@ -435,7 +477,6 @@ export function unavailableIn(design, view) {
 const gbp = (p) => "£" + (p / 100).toFixed(2);
 const onOff = (v) => (v ? "switched on" : "switched off");
 const q = (t) => "“" + String(t).slice(0, 60) + (String(t).length > 60 ? "…" : "") + "”";
-const SHIP_LABEL = { "uk-standard": "UK standard delivery", "uk-express": "UK express delivery" };
 const COUNT_LABEL = { 1: "One colour", 2: "Two colours", 3: "Three colours", 4: "Four colours" };
 export function describeChanges(beforeIn, afterIn) {
   const A = sanitise(beforeIn), B = sanitise(afterIn), out = [], add = (section, text) => out.push({ section, text });
@@ -487,12 +528,15 @@ export function describeChanges(beforeIn, afterIn) {
   for (const k of Object.keys(pb.colours)) if (pa.colours[k] !== pb.colours[k]) add("prices", COUNT_LABEL[k] + ": " + gbp(pa.colours[k]) + " → " + gbp(pb.colours[k]));
   if (pa.maxIcons !== pb.maxIcons) add("prices", "Most icons on a model: " + pa.maxIcons + " → " + pb.maxIcons);
   if (pa.placeholder !== pb.placeholder) add("prices", "“Example prices” note " + onOff(pb.placeholder));
-  for (const s of pb.shipping) { const o = pa.shipping.find((x) => x.id === s.id); const name = SHIP_LABEL[s.id] || s.id;
-    if (o && o.price !== s.price) add("prices", name + ": " + gbp(o.price) + " → " + gbp(s.price));
-    if (o && o.on !== s.on) add("prices", name + " " + onOff(s.on)); }
+  for (const s of pb.shipping) { const o = pa.shipping.find((x) => x.id === s.id); if (!o) continue;
+    const name = "Delivery “" + s.label + "”";
+    if (o.label !== s.label) add("prices", "Delivery “" + o.label + "” renamed “" + s.label + "”");
+    if (o.days[0] !== s.days[0] || o.days[1] !== s.days[1]) add("prices", name + ": " + daysText(o.days).toLowerCase() + " → " + daysText(s.days).toLowerCase());
+    if (o.price !== s.price) add("prices", name + ": " + gbp(o.price) + " → " + gbp(s.price));
+    if (o.on !== s.on) add("prices", name + " " + onOff(s.on)); }
   const da = pa.freeDelivery, db = pb.freeDelivery;
   if (da.on !== db.on) add("prices", "Free delivery " + onOff(db.on) + (db.on ? " (over " + gbp(db.threshold) + ")" : ""));
-  else if (db.on && (da.threshold !== db.threshold || da.shippingId !== db.shippingId)) add("prices", "Free delivery: over " + gbp(da.threshold) + " → over " + gbp(db.threshold) + (da.shippingId !== db.shippingId ? ", on " + (SHIP_LABEL[db.shippingId] || db.shippingId) : ""));
+  else if (db.on && (da.threshold !== db.threshold || da.shippingId !== db.shippingId)) add("prices", "Free delivery: over " + gbp(da.threshold) + " → over " + gbp(db.threshold) + (da.shippingId !== db.shippingId ? ", on " + ((pb.shipping.find((x) => x.id === db.shippingId) || {}).label || db.shippingId) : ""));
   // the site's words
   for (const t of TEXT) { const o = A.text[t.key], n = B.text[t.key]; if (o === n) continue;
     add("text", t.page + ", " + t.group + ", " + t.label.toLowerCase() + ": " + (n === "" ? "hidden"

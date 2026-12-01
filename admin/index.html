@@ -186,6 +186,30 @@ textarea.tin{min-height:calc(1.4em + 14px)}
 .rule{border:1px dashed #C9C4BA;border-radius:12px;padding:12px 14px;background:var(--soft);grid-column:span 2}
 .rule .top{display:flex;align-items:center;gap:10px}
 .rule select{border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:#fff}
+.dtab{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;grid-column:1/-1}
+.dtab th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600}
+.dtab td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.dtab tr:last-child td{border-bottom:0}
+.dtab td:nth-child(2){display:flex;flex-direction:column;gap:3px}
+.dtab .dname{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-weight:700;font-size:14px;width:100%;max-width:240px;background:var(--soft)}
+.dtab .days{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;white-space:nowrap}
+.dtab .din{border:1px solid var(--line);border-radius:8px;padding:5px 6px;width:42px;text-align:center;background:var(--soft);font-weight:600}
+.dtab .dname:focus,.dtab .din:focus{outline:none;border-color:var(--ink);background:#fff}
+.dtab .dname.bad,.dtab .din.bad,.dtab .din.order{border-color:var(--bad)}
+.dtab .dsay{color:var(--muted);font-size:11.5px}
+.dtab .dsay.badtxt{color:var(--bad)}
+.dtab .money{width:100px}
+.drow.off td:not(:last-child){opacity:.45}
+.rule.full{grid-column:1/-1}
+@media (max-width:860px){   /* narrow screens: each delivery option stacks into its own little card */
+  .dtab thead{display:none}
+  .dtab,.dtab tbody{display:block}
+  .dtab tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .dtab tr:last-child{border-bottom:0}
+  .dtab td{display:block;padding:0;border:0}
+  .dtab td:nth-child(1),.dtab td:nth-child(2){grid-column:1/-1}
+  .dtab td:nth-child(2){display:flex}
+  .dtab .dname{max-width:none}}
 .rule .eg{color:var(--muted);font-size:12.5px;margin-top:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .snowrow{display:grid;grid-template-columns:230px minmax(0,1fr) 74px;gap:12px;align-items:center;padding:6px 0}
@@ -224,7 +248,25 @@ aside .lbl:first-of-type{margin-top:4px}
 .sizes div{border:1px solid var(--line);border-radius:8px;padding:5px 2px}.sizes div.off{opacity:.35;text-decoration:line-through}
 .sizes b{display:block;font-size:12.5px}
 /* the areas, as tabs across the top: only one area's sections show at a time */
-.tabs{display:flex;gap:2px;padding:0 20px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:var(--hh,63px);z-index:29;overflow-x:auto}
+.tabbar{display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:var(--hh,63px);z-index:29;padding-right:20px}
+.tabs{display:flex;gap:2px;padding:0 20px;background:#fff;overflow-x:auto;flex:1;min-width:0}
+/* (1 Dec) the search box: titles, the grey lines under them, and the site's words */
+.find{position:relative;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;background:var(--soft);padding:0 8px;width:min(320px,40vw);color:var(--muted)}
+.find:focus-within{border-color:var(--ink);background:#fff}
+.find svg{width:15px;height:15px;flex:none}
+.find input{border:0;background:none;font:inherit;font-size:14px;padding:7px 0;flex:1;min-width:0;outline:none;color:var(--ink)}
+.find kbd{font:11px/1 inherit;border:1px solid var(--line);border-radius:5px;padding:2px 5px;background:#fff;color:var(--muted)}
+.find:focus-within kbd{display:none}
+#findList{position:absolute;top:calc(100% + 6px);right:0;width:min(460px,92vw);max-height:min(70vh,520px);overflow:auto;margin:0;padding:6px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,24,29,.14);z-index:40}
+#findList li{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+#findList li[aria-selected=true],#findList li:hover{background:var(--soft)}
+#findList .ft{font-weight:600;color:var(--ink);font-size:14px}
+#findList .fw{font-size:12px;color:var(--muted)}
+#findList .fs{font-size:12.5px;color:#4A5260;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#findList mark{background:#FDE7A8;color:inherit;border-radius:3px;padding:0 1px}
+#findList .none{color:var(--muted);cursor:default;font-size:13.5px}
+.found{animation:found 1.8s ease-out}
+@keyframes found{0%,35%{box-shadow:0 0 0 3px #F2B705;background-color:#FFF8DD}100%{box-shadow:0 0 0 3px rgba(242,183,5,0)}}
 .tabs button{border:0;background:none;padding:13px 16px 11px;font:inherit;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;display:flex;gap:8px;align-items:center;cursor:pointer;white-space:nowrap}
 .tabs button:hover{color:var(--ink)}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
@@ -282,7 +324,10 @@ section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
   <button class="btn p" id="save" disabled>Save and publish</button>
 </header>
 <div id="gate" hidden></div>
-<div class="tabs" id="tabs" role="tablist" aria-label="Areas" hidden></div>
+<div class="tabbar" id="tabbar"><div class="tabs" id="tabs" role="tablist" aria-label="Areas" hidden></div>
+  <div class="find" id="find" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="findBox" type="search" placeholder="Search titles and text" autocomplete="off" aria-label="Search the admin page's titles and text" aria-controls="findList" aria-expanded="false" role="combobox">
+    <kbd>/</kbd><ul id="findList" role="listbox" hidden></ul></div></div>
 <main id="app" hidden>
   <nav aria-label="Sections on this tab" id="nav"></nav>
   <div>
@@ -317,8 +362,6 @@ const ICONS = {
   frame: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><rect x="7.5" y="7.5" width="9" height="9"/></svg>',
   icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
 };
-const SHIP_NAMES = { "uk-standard": "UK standard", "uk-express": "UK express" };
-const SHIP_DAYS = { "uk-standard": "3–5 working days", "uk-express": "1–2 working days" };
 const SIZE_NAMES = { 100: ["10 cm", "The Side Quest"], 150: ["15 cm", "The Adventure"], 250: ["25 cm", "The Expedition"], 500: ["50 cm", "The Misogi"] };
 const FINISH_HEX = { black: "#1B1D20", white: "#ECE8E1" };
 const COUNT_NAMES = { 1: "One colour", 2: "Two colours", 3: "Three colours", 4: "Four colours" };
@@ -372,7 +415,7 @@ function showArea(key, scrollTo) {
   area = AREAS.some((a) => a[0] === key) ? key : "colours";
   const [, , ids] = AREAS.find((a) => a[0] === area);
   for (const [, , list] of AREAS) for (const id of list) $(id).hidden = !ids.includes(id);
-  for (const b of $("tabs").children) b.setAttribute("aria-selected", String(b.dataset.area === area));
+  for (const b of $("tabs").querySelectorAll("[role=tab]")) b.setAttribute("aria-selected", String(b.dataset.area === area));
   $("nav").replaceChildren(...(area === "history" ? [] : [el("small", {}, "On this tab")]), ...(area === "history" ? [] : ids).flatMap((id) => [el("a", { href: "#" + id }, S.SECTION_NAMES[id]),
     ...(NAV_EXTRA[id] || []).map(([x, name]) => el("a", { href: "#" + x, class: "in" }, name))]));
   historyTimer(area === "history");
@@ -383,7 +426,7 @@ function showArea(key, scrollTo) {
 function buildTabs() {
   $("tabs").replaceChildren(...AREAS.map(([key, name]) => el("button", { role: "tab", "data-area": key, "aria-selected": "false",
     onclick: () => { if (location.hash !== "#" + key) history.replaceState(null, "", "#" + key); showArea(key); } }, name, el("span", { class: "n" }))));
-  $("tabs").hidden = false;
+  $("tabs").hidden = false; $("find").hidden = false; wireFind();
   const fit = () => document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
   fit(); window.addEventListener("resize", fit);
 }
@@ -394,9 +437,96 @@ function fromHash() {
   else showArea(area);
 }
 window.addEventListener("hashchange", fromHash);
+/* ---- (1 Dec) Search: finds sections by their titles and the grey lines under them, the headings
+   inside them, the site's words (Titles and text: what each is, and the words it has now) and the
+   homepage questions. Choosing one opens its tab, goes to it and lights it up for a moment. */
+const AREA_NAME = Object.fromEntries(AREAS.map(([k, n]) => [k, n]));
+function findIndex() {
+  const out = [], seen = new Set(), add = (o) => { const k = o.title + "|" + o.where + "|" + (o.text || ""); if (!seen.has(k) && o.el) { seen.add(k); out.push(o); } };
+  for (const [ak, an, ids] of AREAS) for (const id of ids) {
+    const sec = $(id); if (!sec || id === "history") continue;
+    const h2 = sec.querySelector(".hd h2"), sub = sec.querySelector("p.sub"), sname = h2 ? h2.textContent.trim() : S.SECTION_NAMES[id];
+    if (h2) add({ title: sname, where: an, text: sub ? sub.textContent.trim() : "", el: sec.querySelector(".hd") || sec, rank: 0 });
+    for (const h of sec.querySelectorAll(".group > h3, .tpage")) add({ title: h.textContent.trim().replace(/^./, (c) => c.toUpperCase()), where: an + " › " + sname, text: "", el: h.closest(".group") || h, rank: 1 });
+    for (const g of sec.querySelectorAll(".group")) {           // inside a group: its boxes' own headings, and the delivery options by name
+      const gname = ((g.querySelector(":scope > h3") || {}).textContent || "").trim().replace(/^./, (c) => c.toUpperCase());
+      for (const b of g.querySelectorAll(".rule .top > b, .card > b")) add({ title: b.textContent.trim(), where: an + " › " + sname + (gname ? " › " + gname : ""), text: "", el: b.closest(".rule, .card") || b, rank: 1 });
+      for (const d of g.querySelectorAll(".dname")) add({ title: d.value || "Delivery option", where: an + " › " + sname + " › " + gname, text: d.closest("tr") ? (d.closest("tr").querySelector(".dsay") || {}).textContent : "", el: d.closest("tr"), focus: d, rank: 1 });
+    }
+    let pageName = "";
+    for (const node of sec.querySelectorAll(".tpage, .tgroup")) {
+      if (node.classList.contains("tpage")) { pageName = node.textContent.trim(); continue; }
+      const gname = (node.querySelector(":scope > b") || {}).textContent || "";
+      add({ title: gname, where: an + " › " + sname + " › " + pageName, text: "", el: node, rank: 1 });
+      for (const row of node.querySelectorAll(".trow")) {
+        const lab = row.querySelector(".lbl2 > span, :scope > span"), box = row.querySelector("textarea, input");
+        add({ title: gname + ": " + (lab ? lab.textContent.trim() : ""), where: an + " › " + sname + " › " + pageName, text: box ? box.value : "", el: row, focus: box, rank: 2 });
+      }
+    }
+    if (id === "faqs") sec.querySelectorAll("#faqList input, #faqList textarea").forEach((box, i) => {
+      if (box.tagName === "INPUT" || /question/i.test(box.getAttribute("aria-label") || "")) add({ title: box.value || "Question", where: an + " › " + sname, text: "", el: box.closest(".faq, li, div") || box, focus: box, rank: 2 });
+    });
+  }
+  return out;
+}
+const fold = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function findSearch(q) {
+  const words = fold(q).split(/\s+/).filter(Boolean); if (!words.length) return [];
+  return findIndex().map((o) => { const t = fold(o.title), x = fold(o.text), w = fold(o.where);
+      if (!words.every((k) => t.includes(k) || x.includes(k) || w.includes(k))) return null;
+      const score = o.rank * 10 + (words.every((k) => t.includes(k)) ? 0 : words.every((k) => t.includes(k) || x.includes(k)) ? 4 : 8) + (t.startsWith(words[0]) ? 0 : 1);
+      return { ...o, score }; })
+    .filter(Boolean).sort((a, b) => a.score - b.score).slice(0, 12);
+}
+function marked(text, q, max) {
+  let t = String(text || ""); const words = fold(q).split(/\s+/).filter(Boolean);
+  if (max && t.length > max) { const i = Math.max(0, ...words.map((k) => fold(t).indexOf(k)).filter((i) => i >= 0).slice(0, 1).map((i) => i - 30)); t = (i > 0 ? "…" : "") + t.slice(i, i + max) + (i + max < t.length ? "…" : ""); }
+  const f = fold(t), spans = [];
+  for (const k of words) { let i = f.indexOf(k); while (i >= 0) { spans.push([i, i + k.length]); i = f.indexOf(k, i + k.length); } }
+  spans.sort((a, b) => a[0] - b[0]); const frag = document.createDocumentFragment(); let at = 0;
+  for (const [a, b] of spans) { if (a < at) continue; frag.append(t.slice(at, a), el("mark", {}, t.slice(a, b))); at = b; }
+  frag.append(t.slice(at)); return frag;
+}
+function goFound(o) {
+  const id = o.el.closest("section") && o.el.closest("section").id, ak = areaOf(id);
+  if (ak) { if (location.hash !== "#" + ak) history.replaceState(null, "", "#" + ak); showArea(ak); }
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    o.el.scrollIntoView({ block: "center" }); o.el.classList.remove("found"); void o.el.offsetWidth; o.el.classList.add("found");
+    setTimeout(() => o.el.classList.remove("found"), 1900);
+    if (o.focus && !o.focus.disabled) o.focus.focus({ preventScroll: true });
+  }));
+}
+function wireFind() {
+  if (wireFind.done) return; wireFind.done = true;
+  const box = $("findBox"), list = $("findList"); let hits = [], at = -1;
+  const close = () => { list.hidden = true; box.setAttribute("aria-expanded", "false"); at = -1; };
+  const pick = (i) => { at = i; [...list.children].forEach((li, j) => li.setAttribute("aria-selected", String(j === i))); const li = list.children[i]; if (li) li.scrollIntoView({ block: "nearest" }); };
+  const choose = (i) => { const o = hits[i]; if (!o) return; close(); box.blur(); goFound(o); };
+  const show = () => {
+    const q = box.value.trim(); if (!q) { close(); return; }
+    hits = findSearch(q);
+    list.replaceChildren(...(hits.length ? hits.map((o, i) => el("li", { role: "option", "aria-selected": "false", onmousedown: (e) => { e.preventDefault(); choose(i); }, onmousemove: () => pick(i) },
+        el("span", { class: "ft" }, marked(o.title, q)), el("span", { class: "fw" }, o.where), ...(o.text ? [el("span", { class: "fs" }, marked(o.text.replace(/\s+/g, " "), q, 110))] : [])))
+      : [el("li", { class: "none" }, "Nothing called that. Try fewer or shorter words.")]));
+    list.hidden = false; box.setAttribute("aria-expanded", "true"); pick(hits.length ? 0 : -1);
+  };
+  box.addEventListener("input", show);
+  box.addEventListener("focus", () => { if (box.value.trim()) show(); });
+  box.addEventListener("blur", () => setTimeout(close, 120));
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" && hits.length) { e.preventDefault(); if (list.hidden) show(); pick((at + 1) % hits.length); }
+    else if (e.key === "ArrowUp" && hits.length) { e.preventDefault(); pick((at - 1 + hits.length) % hits.length); }
+    else if (e.key === "Enter") { e.preventDefault(); if (at >= 0) choose(at); }
+    else if (e.key === "Escape") { if (box.value) { box.value = ""; close(); } else box.blur(); }
+  });
+  document.addEventListener("keydown", (e) => {          // "/" (or Ctrl/Cmd+K) jumps to the search box, unless typing somewhere already
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName) || (document.activeElement && document.activeElement.isContentEditable);
+    if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); box.focus(); box.select(); }
+  });
+}
 // each tab says what's going on in it: things to put right, else unsaved changes, else nothing
 function markTabs(wrong) {
-  for (const b of $("tabs").children) {
+  for (const b of $("tabs").querySelectorAll("[role=tab]")) {
     const ids = AREAS.find((a) => a[0] === b.dataset.area)[2], n = b.querySelector(".n");
     if (b.dataset.area === "history") { n.hidden = true; continue; }
     const bad = wrong.filter((x) => ids.includes(x.section)).length, ch = ids.filter((k) => JSON.stringify(work[k]) !== JSON.stringify(saved[k])).length;
@@ -763,20 +893,38 @@ function renderPrices() {
     .map(([k, label, how]) => el("div", { class: "card extra" }, el("span", { class: "ic", html: ICONS[k] }), el("b", {}, label),
       moneyInput(() => P.extras[k], (v) => { P.extras[k] = v; }, label + " price"), el("small", {}, how)));
 
-  const ship = P.shipping.map((s) => { const c = el("div", { class: "card ship" + (s.on ? "" : " off") }, el("b", { class: "name", style: "color:var(--ink);font-size:14px" }, SHIP_NAMES[s.id] || s.id),
-    el("small", {}, SHIP_DAYS[s.id] || ""), moneyInput(() => s.price, (v) => { s.price = v; }, (SHIP_NAMES[s.id] || s.id) + " price"),
-    el("span", { class: "foot" }, el("small", {}, "Offered"), tog(s.on, (v) => { s.on = v; if (!P.shipping.some((x) => x.on)) { s.on = true; toast("One delivery option has to stay on."); renderPrices(); } c.classList.toggle("off", !s.on); refresh(); }, false, "Offer " + (SHIP_NAMES[s.id] || s.id))));
-    return c; });
+  /* (1 Dec) Delivery, layout B: a row each, with its name, delivery time (working days, from and to:
+     how it reads in the basket is shown under it), price, and whether it's offered. */
+  const dayBox = (s, k, row) => el("input", { class: "din", inputmode: "numeric", value: s.days[k], "aria-label": s.label + " delivery time, " + (k ? "to" : "from") + " (working days)",
+    oninput: (e) => { const n = Number(e.target.value.trim()); const okN = e.target.value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= S.SHIP_DAYS_MAX;
+      e.target.classList.toggle("bad", !okN); if (okN) s.days[k] = n; sayDays(s, row); refresh(); },
+    onblur: (e) => { e.target.value = s.days[k]; e.target.classList.remove("bad"); sayDays(s, row); } });
+  const sayDays = (s, row) => { const bad = s.days[0] > s.days[1]; row.querySelector(".dsay").textContent = bad ? "The first number can't be more than the second." : "Shows as “" + S.daysText(s.days) + "”";
+    row.querySelector(".dsay").classList.toggle("badtxt", bad); row.querySelectorAll(".din").forEach((x) => x.classList.toggle("order", bad)); };
+  const nameShown = (s) => { const o = document.querySelector('#delivery select option[value="' + s.id + '"]'); if (o) o.textContent = s.label || s.id; };   // the free-delivery list follows the names as they're typed
+  const shipRows = P.shipping.map((s, i) => {
+    const row = el("tr", { class: "drow" + (s.on ? "" : " off"), "data-ship": s.id });
+    const name = el("input", { class: "dname", value: s.label, maxlength: S.SHIP_NAME_MAX, "aria-label": "Delivery option " + (i + 1) + " name",
+      oninput: (e) => { const v = e.target.value.replace(/\s+/g, " ").trim(); e.target.classList.toggle("bad", !v); s.label = v; nameShown(s); refresh(); },
+      onblur: (e) => { if (!s.label) { s.label = (saved.prices.shipping.find((x) => x.id === s.id) || {}).label || "Delivery " + (i + 1); toast("A delivery option needs a name: put back to " + s.label + "."); nameShown(s); refresh(); }
+        e.target.value = s.label; e.target.classList.remove("bad"); } });
+    row.append(el("td", {}, name),
+      el("td", {}, el("span", { class: "days" }, dayBox(s, 0, row), " to ", dayBox(s, 1, row), " working days"), el("small", { class: "dsay" })),
+      el("td", {}, moneyInput(() => s.price, (v) => { s.price = v; }, s.label + " price")),
+      el("td", {}, tog(s.on, (v) => { s.on = v; if (!P.shipping.some((x) => x.on)) { s.on = true; toast("One delivery option has to stay on."); renderPrices(); } row.classList.toggle("off", !s.on); refresh(); }, false, "Offer " + s.label)));
+    sayDays(s, row); return row; });
+  const shipTable = el("table", { class: "dtab" }, el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "Delivery time"), el("th", {}, "Price"), el("th", {}, "Offered"))), el("tbody", {}, ...shipRows));
   const fd = P.freeDelivery;
   const eg = el("div", { class: "eg" });
   const sayEg = () => { const m = P.sizes[150].price; eg.textContent = m >= fd.threshold ? "A single 15 cm model (" + pounds(m) + ") already gets it free." : "With a single 15 cm model (" + pounds(m) + ") in the basket, it says: spend " + pounds(fd.threshold - m) + " more for free delivery."; };
   const rule = el("div", { class: "rule" }, el("div", { class: "top" }, el("b", { style: "flex:1" }, "Free delivery over a set spend"), tog(fd.on, (v) => { fd.on = v; refresh(); }, false, "Free delivery")),
     el("div", { style: "margin-top:8px;line-height:2.4" }, "When the models come to ", moneyInput(() => fd.threshold, (v) => { fd.threshold = v; sayEg(); }, "Free delivery threshold"), " or more, ",
       el("select", { "aria-label": "Which delivery is free", onchange: (e) => { fd.shippingId = e.target.value; refresh(); } },
-        P.shipping.map((s) => el("option", { value: s.id, selected: s.id === fd.shippingId }, SHIP_NAMES[s.id] || s.id))), " is free."), eg);
+        P.shipping.map((s) => el("option", { value: s.id, selected: s.id === fd.shippingId }, s.label || s.id))), " is free."), eg);
   rule.querySelector(".money").style.cssText = "width:100px;display:inline-block";
   sayEg();
-  const del = group("Delivery", ...ship, rule); del.id = "delivery";
+  rule.classList.add("full");
+  const del = group("Delivery", shipTable, rule); del.id = "delivery";
   sec.append(group("Model sizes", ...sizes), group("Print colours", ...colours), group("Add-ons", ...extras), del);
 }
 

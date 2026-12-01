@@ -91,6 +91,14 @@ export const schemePrice = (scheme, pricing = PRICING) => {
   const n = pricing.schemeColours[scheme]; return n == null ? null : (pricing.colours[n] || { price: 0 }).price;
 };
 
+/* (1 Dec) How a delivery option is named in a sentence or a bill's line: "UK standard" reads "UK standard
+   delivery", but a name that already says what it is ("Royal Mail Tracked 48", "Next-day courier",
+   "Collection") is left as it is. */
+export function deliveryName(label) {
+  const t = String(label || "").trim();
+  return /deliver|post|courier|collect|royal mail|parcel|dpd|dhl|ups|fedex|evri|hermes|tracked|shipping/i.test(t) ? t : t + " delivery";
+}
+
 /* A whole cart: every model, one delivery, the total. */
 export function priceCart(items, shipping, pricing = PRICING) {
   if (!items.length) throw new Error("The basket is empty.");

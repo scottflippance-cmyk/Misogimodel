@@ -68,7 +68,7 @@
        POST /api/basket-check              { items: [{ id, token }] } -> which models hold something switched off
                                            since they went in the basket (and so can't be checked out).
      The admin ones need Cloudflare Access's signed pass for ADMIN_EMAIL, checked here as well as at the door. */
-import { PRICING, itemFromDesign, priceItem, priceCart, money, staplesFor } from "../../order-pricing.js";
+import { PRICING, itemFromDesign, priceItem, priceCart, money, staplesFor, deliveryName } from "../../order-pricing.js";
 import { DEFAULT_SETTINGS, SECTIONS, sanitise, publicView, applyToPricing, sameSections, copySections, unavailableIn, checkSettings, emailSetting, EMAILS, describeChanges } from "../../site-settings.js";
 
 const MAX_MODEL = 80 * 1024 * 1024, MAX_PREVIEW = 3 * 1024 * 1024;
@@ -550,7 +550,7 @@ async function webhook(request, env) {
 <p style="color:#5B6470">Wants updates by email: ${order.updates ? "yes" : "no"}</p>
 <table cellpadding="4" style="border-collapse:collapse;width:100%">
 ${p.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.size.name)}${it.extras.length ? ", with " + esc(it.extras.join(", ")) : ""}</td><td align="right">${money(it.subtotal, p.currency)}</td></tr>`).join("")}
-<tr><td>${esc(p.shipping.label + " delivery")}</td><td align="right">${money(p.shipping.price, p.currency)}</td></tr>
+<tr><td>${esc(deliveryName(p.shipping.label))}</td><td align="right">${money(p.shipping.price, p.currency)}</td></tr>
 <tr><td><b>Paid</b></td><td align="right"><b>${money(session.amount_total != null ? session.amount_total : p.total, p.currency)}</b></td></tr></table>
 ${n > 1 ? `<p style="margin:18px 0 0;padding:12px 14px;border-radius:10px;background:#FDF1EC"><b>All ${n} models in one print file:</b> <a href="${esc(origin)}/admin/combine/?order=${esc(id)}" style="color:#C9461F;font-weight:600">join them into one 3MF</a><br><span style="color:#5B6470;font-size:12px">Opens with your admin sign-in and makes ${esc(short)}-all.3mf in your browser, each model's parts set side by side.</span></p>` : ""}
 ${blocks.join("\n")}
