@@ -1038,7 +1038,7 @@ function renderFaqs() {
 }
 
 /* ---- the emails: on or off, who gets a copy, and a test to your own inbox ---- */
-const TESTABLE = ["contactMessage", "contactReply", "welcome", "signupNote"];
+const TESTABLE = ["orderConfirmation", "contactMessage", "contactReply", "welcome", "signupNote"];
 function renderEmails() {
   const sec = $("emails");
   sec.replaceChildren(...head("emails", "Emails", "What the site sends. Switch one off and it isn't sent. Copies go to up to " + S.MAX_COPIES + " more addresses: in cc on the emails to you, in bcc on the ones to customers, so they never see who else got it. Where the emails to you go, and who they're from, stays in Cloudflare's settings. The look and wording of the newsletter emails are edited in Resend, under Templates."));

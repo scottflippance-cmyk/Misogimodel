@@ -26,6 +26,7 @@ export const SECTION_NAMES = { parts: "Model parts", snow: "Snow on steep ground
    [key, name, to: "you" | "customer", when, always on] */
 export const EMAILS = [
   ["newOrder", "New order", "you", "When a customer's payment goes through", true],
+  ["orderConfirmation", "Order confirmation", "customer", "When their payment goes through: their models, the total and where it's going", false],
   ["contactMessage", "Contact message", "you", "When someone sends the contact form", true],
   ["contactReply", "We've got your message", "customer", "Straight after a contact message, to the person who wrote", false],
   ["welcome", "Newsletter welcome", "customer", "When someone new joins the mailing list", false],

@@ -372,6 +372,9 @@ async function checkout(request, env) {
   try { price = priceCart(items.map((r) => r.item), body.shipping, P); } catch (e) { return fail(400, e.message); }
   const origin = new URL(request.url).origin, ship = price.shipping, orderId = crypto.randomUUID();
   const updates = body.updates === true;       // the "send me updates" box on the basket page (ticked unless they untick it)
+  // (2 Dec) what the basket calls each model ("Matterhorn", "Custom Model 2"), for the customer's confirmation:
+  // plain words only, short; anything else falls back to the place's name
+  const names = list.map((it, i) => cleanName(it && it.name) || items[i].name || "Model " + (i + 1));
   let number;
   try { number = await newOrderNumber(env, orderId); } catch (e) { return fail(503, "Checkout isn't available just this moment. Please try again."); }
   const line_items = [];
@@ -401,7 +404,7 @@ async function checkout(request, env) {
     cancel_url: origin + "/cart/?checkout=cancelled",
   });
   await writeJSON(env, orderKey(orderId), { id: orderId, number, created: new Date().toISOString(), status: "awaiting payment",
-                                            items: items.map((r) => r.id), price, updates, stripeSession: session.id });
+                                            items: items.map((r) => r.id), names, price, updates, stripeSession: session.id });
   return json({ url: session.url, order: orderId, number });
 }
 
@@ -513,8 +516,13 @@ async function webhook(request, env) {
   const id = (session.metadata && session.metadata.order_id) || session.client_reference_id;
   const order = id && await readJSON(env, orderKey(id));
   if (!order) return fail(404, "No such order.");
-  if (order.status === "emailed") return json({ already: true });   // Stripe can send the same event twice
-  const origin = new URL(request.url).origin, p = order.price;
+  const origin = new URL(request.url).origin;
+  if (order.status === "emailed") {                                // Stripe can send the same event twice
+    // (2 Dec) the order email went but the customer's confirmation didn't: this time, only that
+    if (order.confirmation !== "pending") return json({ already: true });
+    return await confirmCustomer(env, origin, order, session) ? json({ already: true, confirmed: true }) : fail(502, "The customer's confirmation couldn't be sent.");
+  }
+  const p = order.price;
   const short = order.number || id.slice(0, 8);                    // older orders, from before numbers, keep their first 8 characters
   const cd = session.customer_details || {};
   const sd = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || {};
@@ -572,8 +580,9 @@ ${blocks.join("\n")}
     const rec = await readJSON(env, itemKey(itemId));
     if (rec) { rec.status = "paid"; rec.order = id; await writeJSON(env, itemKey(itemId), rec); }
   }
+  const confirmOn = emailSetting(await loadSettings(env, siteOf(origin)), "orderConfirmation").on && EMAIL.test(String(cd.email || "").toLowerCase());
   Object.assign(order, { status: "emailed", paid: new Date().toISOString(), stripeSession: session.id,
-                         customer: cd, amountPaid: session.amount_total, sheet: sheetNote });
+                         customer: cd, amountPaid: session.amount_total, sheet: sheetNote, confirmation: confirmOn ? "pending" : "off" });
   await writeJSON(env, orderKey(id), order);
   // They left "send me updates" ticked: put their address on the mailing list and, if they're new to
   // it, send the same welcome (with its Unsubscribe button) and note to you as the footer's box does.
@@ -585,7 +594,77 @@ ${blocks.join("\n")}
         await signupEmails(env, email, first, new URL(request.url).origin, "checkout");
     } catch (e) { console.log("checkout updates: couldn't add the address"); }
   }
-  return json({ emailed: true });
+  // (2 Dec) the customer's order confirmation, last: if it fails, Stripe sends the event again and only it is retried
+  if (order.confirmation === "pending" && !(await confirmCustomer(env, origin, order, session)))
+    return fail(502, "The order email went, but the customer's confirmation couldn't be sent: Stripe will try again.");
+  return json({ emailed: true, ...(order.confirmation === "sent" ? { confirmed: true } : {}) });
+}
+
+/* ---- (2 Dec) The customer's order confirmation (design B, a receipt card): their models with their
+   pictures, names and cost lines as the basket showed them, delivery and its time, the total paid, and
+   where it's going. From the orders address; replies come to you. Its own on/off and copies (bcc) on
+   the admin page's Emails section. ---- */
+const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-stone.png";   // the live site's, so it shows from Preview too
+export function cleanName(v) {
+  return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim() : "";
+}
+const costLine = (l) => l.key === "icon" ? (l.qty > 1 ? l.label + "s \u00d7" + l.qty : l.label) : l.qty > 1 ? l.qty + " \u00d7 " + l.label : l.label;
+function countryName(code) {
+  try { return new Intl.DisplayNames(["en-GB"], { type: "region" }).of(String(code).toUpperCase()) || code; } catch (e) { return code; }
+}
+export function confirmationEmail(o) {
+  // o: { number, date, first, items: [{ name, picture, lines: [..], price }], delivery: { name, time, price }, total, address: [..] }
+  const F = "Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif", O = "#E4572E", INK = "#14181D", MUTED = "#5B6470", LINE = "#E6E2DA", STONE = "#F4F1EA";
+  const hello = o.first ? "Thanks, " + o.first + ". Your order is in." : "Thanks. Your order is in.";
+  const rows = o.items.map((it) => `<tr><td style="padding:14px 0;border-bottom:1px solid ${LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="pic" width="140" style="width:140px;vertical-align:top;padding-right:16px">${it.picture ? `<img src="${esc(it.picture)}" width="140" alt="${esc(it.name)}" style="width:100%;max-width:140px;height:auto;border-radius:10px;display:block;border:0">` : ""}</td>
+<td style="vertical-align:top;font:400 14px/21px ${F};color:${MUTED}"><b style="display:block;font:700 16px/22px ${F};color:${INK};margin-bottom:2px">${esc(it.name)}</b>${it.lines.map(esc).join("<br>")}</td>
+<td style="vertical-align:top;text-align:right;font:600 15px/22px ${F};color:${INK};white-space:nowrap;padding-left:10px">${esc(it.price)}</td></tr></table></td></tr>`).join("");
+  const d = o.delivery;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Your order ${esc(o.number)}</title>
+<style>@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.pic{width:96px!important}.half{display:block!important;width:100%!important;padding-bottom:14px!important}}</style></head>
+<body style="margin:0;padding:0;background:${STONE}"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(hello)} Order ${esc(o.number)}: we print every model to order.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${STONE}" bgcolor="${STONE}"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px">
+<tr><td align="center" style="padding:0 0 18px"><a href="https://misogimodel.com"><img src="${EMAIL_LOGO}" width="150" alt="Misogi Model" style="width:150px;height:auto;display:block;border:0"></a></td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:16px;overflow:hidden"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td class="pad" bgcolor="${O}" style="background:${O};padding:22px 32px;border-radius:16px 16px 0 0"><p style="margin:0 0 4px;font:600 13px/18px ${F};color:#FFE6DC">Order ${esc(o.number)}&nbsp;&nbsp; ${esc(o.date)}</p><h1 style="margin:0;font:800 26px/32px ${F};color:#ffffff">${esc(hello)}</h1></td></tr>
+<tr><td class="pad" style="padding:22px 32px 4px"><p style="margin:0;font:400 15px/24px ${F};color:${INK}">We print every model to order, and post it as soon as it's ready.</p></td></tr>
+<tr><td class="pad" style="padding:8px 32px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}
+<tr><td style="padding:12px 0;border-bottom:1px solid ${LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:400 15px/22px ${F};color:${INK}">${esc(d.name)}<br><span style="font-size:13px;color:${MUTED}">${esc(d.time)}</span></td><td style="text-align:right;vertical-align:top;font:600 15px/22px ${F};color:${INK}">${esc(d.price)}</td></tr></table></td></tr>
+<tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:700 17px/24px ${F};color:${INK}">Total paid</td><td style="text-align:right;font:800 20px/24px ${F};color:${INK}">${esc(o.total)}</td></tr></table></td></tr></table></td></tr>
+<tr><td class="pad" style="padding:0 32px 26px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="half" width="50%" style="vertical-align:top;font:400 14px/21px ${F};color:${INK};padding-right:12px"><b>Posting to</b><br>${o.address.length ? o.address.map(esc).join("<br>") : "The address you gave at checkout"}</td>
+<td class="half" width="50%" style="vertical-align:top;font:400 14px/21px ${F};color:${INK}"><b>Delivery</b><br>${esc(d.name)}<br><span style="color:${MUTED}">${esc(d.time)}</span></td></tr></table></td></tr>
+<tr><td class="pad" style="padding:22px 32px 28px;border-top:1px solid ${LINE};font:400 13px/20px ${F};color:${MUTED}">Questions about your order? Just reply to this email, or use our <a href="https://misogimodel.com/contact/" style="color:${INK}">contact page</a>. Quote your order number, ${esc(o.number)}.<br><br>Misogi Model&nbsp;&nbsp; <a href="https://misogimodel.com" style="color:${INK}">misogimodel.com</a></td></tr>
+</table></td></tr></table></td></tr></table></body></html>`;
+  const text = [hello, "Order " + o.number + ", " + o.date, "", "We print every model to order, and post it as soon as it's ready.", "",
+    ...o.items.flatMap((it) => [it.name + "  " + it.price, ...it.lines.map((l) => "  " + l), ""]),
+    d.name + " (" + d.time + ")  " + d.price, "Total paid  " + o.total, "", "Posting to:", ...(o.address.length ? o.address : ["The address you gave at checkout"]), "",
+    "Questions about your order? Just reply to this email, or use https://misogimodel.com/contact/ and quote " + o.number + ".", "", "Misogi Model  misogimodel.com"].join("\n");
+  return { subject: "Your Misogi Model order " + o.number, html, text };
+}
+async function confirmCustomer(env, origin, order, session) {
+  try {
+    const cd = session.customer_details || {}, email = String(cd.email || "").trim();
+    const settings = await loadSettings(env, siteOf(origin)), set = emailSetting(settings, "orderConfirmation");
+    if (!set.on || !EMAIL.test(email.toLowerCase()) || !env.RESEND_API_KEY) { order.confirmation = "off"; await writeJSON(env, orderKey(order.id), order); return true; }
+    const p = order.price, cur = p.currency;
+    const sd = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || {}, a = sd.address || cd.address || {};
+    const items = order.items.map((itemId, i) => ({ name: (order.names && order.names[i]) || "Model " + (i + 1), picture: origin + "/api/items/" + itemId + "/preview.jpg",
+      lines: p.items[i].lines.map(costLine), price: money(p.items[i].subtotal, cur) }));
+    const o = { number: order.number || order.id.slice(0, 8), first: cleanName(String(sd.name || cd.name || "").split(" ")[0]).slice(0, 30),
+      date: new Date(order.paid || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }),
+      items, delivery: { name: deliveryName(p.shipping.label), time: (p.shipping.note || "") + " once it's posted", price: p.shipping.price ? money(p.shipping.price, cur) : "Free" },
+      total: money(session.amount_total != null ? session.amount_total : p.total, cur),
+      address: [sd.name || cd.name, a.line1, a.line2, a.city, a.state, a.postal_code, a.country && countryName(a.country)].filter(Boolean).map((x) => String(x).slice(0, 120)) };
+    const m = confirmationEmail(o);
+    const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [email], ...copies(set, false),
+      ...(env.ORDER_EMAIL_TO ? { reply_to: env.ORDER_EMAIL_TO } : {}), subject: m.subject, html: m.html, text: m.text });
+    if (!r.ok) { console.log("confirmation: Resend said " + r.status); return false; }
+    order.confirmation = "sent"; order.confirmedAt = new Date().toISOString(); await writeJSON(env, orderKey(order.id), order);
+    return true;
+  } catch (e) { console.log("confirmation: couldn't send"); return false; }
 }
 
 /* ---- files back out: the picture (public, by its unguessable number) and the print file (only
@@ -815,7 +894,7 @@ export async function verifyAccess(request, env, now = Date.now()) {
    to its copies or to anyone else), with "[Test]" in front of its subject. It goes whether the email is
    switched on or not, so you can look before you switch it on. The new order email can't be faked this
    way: a test order on Preview sends the real thing. */
-export const TESTABLE = ["contactMessage", "contactReply", "welcome", "signupNote"];
+export const TESTABLE = ["orderConfirmation", "contactMessage", "contactReply", "welcome", "signupNote"];
 async function testEmail(env, origin, key) {
   if (!TESTABLE.includes(key)) return fail(400, key === "newOrder" ? "Place a test order on the Preview site to see this one." : "There's no email called that.");
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "Emails aren't set up on this site (RESEND_API_KEY and ORDER_EMAIL_TO).");
@@ -825,7 +904,12 @@ async function testEmail(env, origin, key) {
   const to = { to: [env.ORDER_EMAIL_TO] }, tag = (m) => ({ ...m, subject: "[Test] " + m.subject });
   const contactFrom = env.CONTACT_EMAIL_FROM || "misogimodel contact <contact@send.misogimodel.com>", newsFrom = env.NEWS_EMAIL_FROM || "misogimodel <hello@send.misogimodel.com>";
   let ok;
-  if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample)) })).ok;
+  if (key === "orderConfirmation") { const m = confirmationEmail({ number: "MM-AB12C", date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }), first: "Sam",
+      items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", lines: ["The Expedition (25 cm \u00d7 25 cm)", "Custom 3D route", "Custom frame with engraved text"], price: "£124.00" },
+              { name: "Custom Model 2", picture: "", lines: ["The Adventure (15 cm \u00d7 15 cm)"], price: "£49.00" }],
+      delivery: { name: "UK standard delivery", time: "3–5 working days once it's posted", price: "£3.95" }, total: "£176.95", address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] });
+    ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
+  else if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample)) })).ok;
   else if (key === "contactReply") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactReplyEmail(sample)) })).ok;
   else if (key === "welcome") ok = await sendTemplated(env, { from: newsFrom, ...to, subject: "[Test] You're on the list" },
     { id: env.NEWS_WELCOME_TEMPLATE || "newsletter-welcome", variables: { GREETING: "Hi Sam,", UNSUBSCRIBE_URL: unsub } }, tag(welcomePlain("Sam", unsub)), "test welcome");

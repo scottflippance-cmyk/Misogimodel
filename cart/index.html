@@ -278,6 +278,9 @@ const origin = local ? "https://misogimodel.com" : location.origin;
 const P = await import(local ? "/order-pricing.js" : "/order-pricing.js");
 const { PRICING, priceItem, priceCart, money, readCart, writeCart, deliveryName } = P;
 // a cost line worded as in the studio's Your model: "Custom icons ×3", anything else counted "2 × …"
+// (2 Dec) the name the basket shows for its i-th model: the inspiration's, or Custom Model 1, 2, 3 down the list
+const shownName = (cart, i) => { const it = cart.items[i]; if (it.inspired && it.name) return it.name;
+  return "Custom Model " + cart.items.slice(0, i + 1).filter((x) => !(x.inspired && x.name)).length; };
 const lineLabel = (l) => l.key === "icon" ? (l.qty > 1 ? l.label + "s \u00d7" + l.qty : l.label) : l.qty > 1 ? l.qty + " \u00d7 " + l.label : l.label;
 /* The prices and delivery rules set on the admin page, folded into the price list before anything is
    shown. If they can't be fetched, the built-in list stands (the server would say so at checkout). */
@@ -546,7 +549,7 @@ async function checkout() {
   $("checkout").disabled = true; say("Off to the payment page…");
   try {
     const r = await fetch(origin + "/api/checkout", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ items: cart.items.map((x) => ({ id: x.id, token: x.token })), shipping: cart.shipping, updates: $("updates").checked }) });
+      body: JSON.stringify({ items: cart.items.map((x, i) => ({ id: x.id, token: x.token, name: shownName(cart, i) })), shipping: cart.shipping, updates: $("updates").checked }) });
     let data = null; try { data = await r.json(); } catch (e) { /* no body */ }
     if (r.status === 409 && data && Array.isArray(data.unavailable)) {   // switched off just now: show which, on each model
       for (const x of data.unavailable) gone[x.id] = x.problems; render(); return;
