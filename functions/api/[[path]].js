@@ -137,18 +137,20 @@ async function newsletter(request, env) {
    says who it's for. Orange: to a customer. Navy (the site's blue): to you. Everything passed in is
    HTML already: escape what came from anyone else before it gets here. ---- */
 const MAIL_FONT = "Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif", MAIL_INK = "#14181D", MAIL_MUTED = "#5B6470", MAIL_LINE = "#E6E2DA", MAIL_STONE = "#F4F1EA";
-export const MAIL_TONES = { customer: { band: "#E4572E", kick: "#FFE6DC" }, you: { band: "#0E1828", kick: "#9FB3CC" } };
+export const MAIL_TONES = { customer: { band: "#E4572E", kick: "#FFE6DC", bg: "topo.jpg" }, you: { band: "#0E1828", kick: "#9FB3CC", bg: "topo-blue.jpg" } };
 // the live site's, so they show from Preview too. (2 Dec) The logo is see-through, 30% bigger (195 px), its
 // mountain standing on the card's band; behind the card, the footer's contour lines in orange (repeats down;
 // an app that won't show background pictures, like desktop Outlook, keeps the plain cream)
-const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-clear.png", EMAIL_BG = "https://misogimodel.com/images/email/topo.jpg", LOGO_W = 195;
+// (2 Dec, later) the lines in the band's colour (orange to customers, blue to you), drawn at 1.5x so they're sharp,
+// 15% fainter; shown 1600 px wide (an app that can't size backgrounds shows them a little larger, still sharp)
+const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-clear.png", EMAIL_IMG = "https://misogimodel.com/images/email/", LOGO_W = 195;
 export const mailDate = (when) => new Date(when || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 export function cardEmail({ tone, kicker, date, title, body, footer, preheader = "" }) {
-  const F = MAIL_FONT, t = MAIL_TONES[tone] || MAIL_TONES.customer;
+  const F = MAIL_FONT, t = MAIL_TONES[tone] || MAIL_TONES.customer, bg = EMAIL_IMG + t.bg, bgCss = `${MAIL_STONE};background-image:url(${bg});background-position:center top;background-size:1600px auto;background-repeat:repeat-y`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${title}</title>
 <style>@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.pic{width:96px!important}.half{display:block!important;width:100%!important;padding-bottom:14px!important}}</style></head>
-<body style="margin:0;padding:0;background:${MAIL_STONE} url(${EMAIL_BG}) center top repeat-y">${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>` : ""}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${EMAIL_BG}" style="background:${MAIL_STONE} url(${EMAIL_BG}) center top repeat-y" bgcolor="${MAIL_STONE}"><tr><td align="center" style="padding:24px 10px">
+<body style="margin:0;padding:0;background-color:${bgCss}">${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>` : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${bg}" style="background-color:${bgCss}" bgcolor="${MAIL_STONE}"><tr><td align="center" style="padding:24px 10px">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px">
 <tr><td align="center" style="padding:0;line-height:0;font-size:0"><a href="https://misogimodel.com"><img src="${EMAIL_LOGO}" width="${LOGO_W}" alt="Misogi Model" style="width:${LOGO_W}px;height:auto;display:block;border:0"></a></td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
