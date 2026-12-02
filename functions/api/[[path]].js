@@ -54,7 +54,8 @@
      ACCESS_TEAM_DOMAIN     the admin page's lock: your Cloudflare Zero Trust team domain, e.g. you.cloudflareaccess.com
      ACCESS_AUD             and the Access application's Audience (AUD) tag. Without both, every admin
                             request is refused. Neither is secret.
-     ADMIN_EMAIL            optional; who may use the admin page (defaults to ORDER_EMAIL_TO)
+     ADMIN_EMAIL            optional; more addresses that may use the admin page, separated by commas
+                            (ORDER_EMAIL_TO always can). Each must also be allowed in the Access policy.
 
    Settings (the admin page, /admin):
        GET  /api/settings                  what's on offer, for the studio and basket: only colours and options
@@ -852,9 +853,14 @@ export async function pricingFor(env, request, view) {
    too, so a mistyped rule at the door, or a request sent straight here, still can't change anything. */
 const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
 let certCache = { team: null, at: 0, keys: [] };
+export function adminEmails(env) {
+  return [...new Set([env.ORDER_EMAIL_TO, ...String(env.ADMIN_EMAIL || "").split(/[,;\s]+/)]
+    .map((e) => String(e || "").trim().toLowerCase()).filter((e) => EMAIL.test(e)))];
+}
 export async function verifyAccess(request, env, now = Date.now()) {
   const team = String(env.ACCESS_TEAM_DOMAIN || "").replace(/^https?:\/\//, "").replace(/\/+$/, ""), aud = String(env.ACCESS_AUD || "");
-  const owner = String(env.ADMIN_EMAIL || env.ORDER_EMAIL_TO || "").trim().toLowerCase();
+  // (2 Dec) who may sign in: ORDER_EMAIL_TO, plus any addresses in ADMIN_EMAIL (comma-separated)
+  const owners = adminEmails(env), owner = owners.length > 0;
   let tok = request.headers.get("cf-access-jwt-assertion") || "";
   if (!tok) { const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(request.headers.get("cookie") || ""); if (m) tok = m[1]; }
   if (!team || !aud || !owner) {
@@ -886,7 +892,7 @@ export async function verifyAccess(request, env, now = Date.now()) {
   const auds = Array.isArray(body.aud) ? body.aud : [body.aud];
   if (!auds.includes(aud) || body.iss !== "https://" + team) return { ok: false, why: "Please sign in." };
   if (!(body.exp * 1000 > now) || (body.nbf && body.nbf * 1000 > now + 60e3)) return { ok: false, why: "Your sign-in has run out. Please sign in again." };
-  if (String(body.email || "").trim().toLowerCase() !== owner) return { ok: false, why: "That account can't change these settings." };
+  if (!owners.includes(String(body.email || "").trim().toLowerCase())) return { ok: false, why: "That account can't change these settings." };
   return { ok: true, email: body.email };
 }
 
