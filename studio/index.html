@@ -74,7 +74,7 @@ body{
 .od-what li{background:var(--panel-2); border-radius:999px; padding:5px 11px}
 .od-what b{font-weight:600; color:var(--heading)}
 .od-lines{width:100%; border-collapse:collapse; font-size:13.5px}
-.od-lines td{padding:4px 0; border-bottom:1px solid rgba(0,0,0,.06); white-space:nowrap}
+.od-lines td{padding:4px 0; white-space:nowrap}   /* (2 Dec) no line under each cost */
 .od-lines td:first-child{padding-right:10px}
 .od-lines td:last-child{text-align:right; white-space:nowrap}
 .od-ship{display:flex; flex-direction:column; gap:8px}
@@ -326,7 +326,7 @@ body:not(.none) #sizeSeg button small.tiles{font-size:10.5px}
 .pb-chips button[aria-checked="true"]{box-shadow:0 0 0 2px var(--accent)}
 .pb-size{display:flex; align-items:center; gap:8px; font-size:12.5px; color:#3A424C}
 .pb-size input{width:110px; accent-color:var(--accent)}
-.pb-size output{min-width:38px}
+.pb-size output{width:4em; flex:none; white-space:nowrap; font-variant-numeric:tabular-nums}   /* (2 Dec) fixed, so the bar keeps its width as the brush changes */
 .pb-act{width:34px; height:34px; border:0; border-radius:9px; background:#F2F4F8; font-size:17px !important; color:#3A424C}
 .pb-act:disabled{opacity:.35; cursor:default}
 .pb-save{border:0; border-radius:9px; background:var(--accent); color:#fff; font-weight:600; padding:8px 14px}

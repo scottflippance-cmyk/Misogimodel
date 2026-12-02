@@ -138,16 +138,19 @@ async function newsletter(request, env) {
    HTML already: escape what came from anyone else before it gets here. ---- */
 const MAIL_FONT = "Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif", MAIL_INK = "#14181D", MAIL_MUTED = "#5B6470", MAIL_LINE = "#E6E2DA", MAIL_STONE = "#F4F1EA";
 export const MAIL_TONES = { customer: { band: "#E4572E", kick: "#FFE6DC" }, you: { band: "#0E1828", kick: "#9FB3CC" } };
-const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-stone.png";   // the live site's, so it shows from Preview too
+// the live site's, so they show from Preview too. (2 Dec) The logo is see-through, 30% bigger (195 px), its
+// mountain standing on the card's band; behind the card, the footer's contour lines in orange (repeats down;
+// an app that won't show background pictures, like desktop Outlook, keeps the plain cream)
+const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-clear.png", EMAIL_BG = "https://misogimodel.com/images/email/topo.jpg", LOGO_W = 195;
 export const mailDate = (when) => new Date(when || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 export function cardEmail({ tone, kicker, date, title, body, footer, preheader = "" }) {
   const F = MAIL_FONT, t = MAIL_TONES[tone] || MAIL_TONES.customer;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${title}</title>
 <style>@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.pic{width:96px!important}.half{display:block!important;width:100%!important;padding-bottom:14px!important}}</style></head>
-<body style="margin:0;padding:0;background:${MAIL_STONE}">${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>` : ""}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${MAIL_STONE}" bgcolor="${MAIL_STONE}"><tr><td align="center" style="padding:24px 10px">
+<body style="margin:0;padding:0;background:${MAIL_STONE} url(${EMAIL_BG}) center top repeat-y">${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>` : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${EMAIL_BG}" style="background:${MAIL_STONE} url(${EMAIL_BG}) center top repeat-y" bgcolor="${MAIL_STONE}"><tr><td align="center" style="padding:24px 10px">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px">
-<tr><td align="center" style="padding:0 0 18px"><a href="https://misogimodel.com"><img src="${EMAIL_LOGO}" width="150" alt="Misogi Model" style="width:150px;height:auto;display:block;border:0"></a></td></tr>
+<tr><td align="center" style="padding:0;line-height:0;font-size:0"><a href="https://misogimodel.com"><img src="${EMAIL_LOGO}" width="${LOGO_W}" alt="Misogi Model" style="width:${LOGO_W}px;height:auto;display:block;border:0"></a></td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr><td class="pad" bgcolor="${t.band}" style="background:${t.band};padding:22px 32px;border-radius:16px 16px 0 0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px"><tr><td style="font:600 13px/18px ${F};color:${t.kick}">${kicker}</td><td style="text-align:right;font:600 13px/18px ${F};color:${t.kick};white-space:nowrap">${date || ""}</td></tr></table>
@@ -611,7 +614,7 @@ async function webhook(request, env) {
 <tr><td style="padding:12px 0;border-bottom:1px solid ${MAIL_LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:400 15px/22px ${F};color:${MAIL_INK}">${esc(deliveryName(p.shipping.label))}</td><td style="text-align:right;font:600 15px/22px ${F};color:${MAIL_INK}">${money(p.shipping.price, p.currency)}</td></tr></table></td></tr>
 <tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:700 17px/24px ${F};color:${MAIL_INK}">Paid</td><td style="text-align:right;font:800 20px/24px ${F};color:${MAIL_INK}">${paid}</td></tr></table></td></tr></table>`
       + (n > 1 ? `<p style="margin:18px 0 0;padding:12px 14px;border-radius:10px;background:#EAF0F7;font:400 14px/21px ${F};color:${MAIL_INK}"><b>All ${n} models in one print file:</b> <a href="${esc(origin)}/admin/combine/?order=${esc(id)}" style="color:${MAIL_TONES.you.band};font-weight:700">join them into one 3MF</a></p>` : ""),
-    footer: "Order sheet: " + esc(sheetNote) + "&nbsp;&nbsp; Reference " + esc(id) + "<br>" + (cd.email ? "Reply to this email to answer " + esc(String(sd.name || cd.name || "the customer").split(" ")[0]) + ".<br>" : "") + "<br>" + YOU_FOOT });
+    footer: "Order sheet: " + esc(sheetNote) + "&nbsp;&nbsp; Reference " + esc(id) });   // (2 Dec) no reply or switch-off lines here
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
