@@ -46,8 +46,8 @@
      NEWS_EMAIL_FROM        optional; defaults to misogimodel <hello@send.misogimodel.com>. A first-time
                             sign-up gets a welcome from it, and you a note (with RESEND_API_KEY and
                             ORDER_EMAIL_TO), each from a Resend template you can edit there
-     NEWS_WELCOME_TEMPLATE  optional; the welcome's template, default newsletter-welcome
-     NEWS_NOTE_TEMPLATE     optional; the note's template, default newsletter-signup-note
+     NEWS_WELCOME_TEMPLATE  optional; the welcome's template, default welcome-card
+     NEWS_NOTE_TEMPLATE     optional; the note's template, default signup-note-card
      TURNSTILE_SITE_KEY     optional, with TURNSTILE_SECRET: Cloudflare Turnstile on the newsletter box, an
      TURNSTILE_SECRET       invisible check that a person, not a bot, is signing up. The site key isn't secret
                             (the page is given it); the secret key is. Without both, sign-ups work as before.
@@ -125,31 +125,63 @@ async function newsletter(request, env) {
    list gets neither, so the box can't be used to send the welcome to the same inbox again and again.
 
    Their look and wording live in Resend, as two templates you can edit there (Templates →
-   "Newsletter welcome" and "New sign-up note", aliases newsletter-welcome and newsletter-signup-note).
+   "Welcome (card)" and "New sign-up note (card)", aliases welcome-card and signup-note-card; 2 Dec:
+   the card layout, which replaced newsletter-welcome and newsletter-signup-note). Both also get DATE.
    The site fills in GREETING ("Hi Sam," or "Hi,"), UNSUBSCRIBE_URL (their own unsubscribe link, for
    the welcome's button), SIGNUP_EMAIL, SIGNUP_NAME (" (Sam)" or nothing), SIGNUP_SOURCE ("the
    website", or "checkout, with an order" for a buyer who left the box ticked) and SUBSCRIBER_COUNT
    (how many are on the list and still subscribed, the new one included);
    the subject comes from the template. If a template is missing or unpublished, the plain built-in
    version below goes instead, so a sign-up is never left without its emails. */
-/* The plain built-in welcome and sign-up note, used when the Resend template isn't there (and for tests). */
-function welcomePlain(first, unsub) {
-  return { subject: "You're on the list",
-    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#0B0E12">
-<p style="margin:0 0 12px">Hi${first ? " " + esc(first) : ""},</p>
-<p style="margin:0 0 12px">Thanks for joining the misogimodel list. You'll be the first to hear about new products, deals and updates.</p>
-<p style="margin:0 0 12px">If you didn't sign up, or change your mind, you can unsubscribe at any time.</p>
-<p style="margin:0 0 20px">misogimodel</p>
-<p style="margin:0"><a href="${esc(unsub)}" style="display:inline-block;padding:10px 16px;border-radius:6px;background:#F4F4F5;color:#5B6470;font-size:13px;text-decoration:none">Unsubscribe</a></p></div>`,
-    text: "Hi" + (first ? " " + first : "") + ",\n\nThanks for joining the misogimodel list. You'll be the first to hear about new products, deals and updates.\n\nIf you didn't sign up, or change your mind, you can unsubscribe at any time:\n" + unsub + "\n\nmisogimodel" };
+/* ---- (2 Dec) Every email in one layout, a receipt card: the logo, then a white card whose coloured band
+   says who it's for. Orange: to a customer. Navy (the site's blue): to you. Everything passed in is
+   HTML already: escape what came from anyone else before it gets here. ---- */
+const MAIL_FONT = "Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif", MAIL_INK = "#14181D", MAIL_MUTED = "#5B6470", MAIL_LINE = "#E6E2DA", MAIL_STONE = "#F4F1EA";
+export const MAIL_TONES = { customer: { band: "#E4572E", kick: "#FFE6DC" }, you: { band: "#0E1828", kick: "#9FB3CC" } };
+const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-stone.png";   // the live site's, so it shows from Preview too
+export const mailDate = (when) => new Date(when || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+export function cardEmail({ tone, kicker, date, title, body, footer, preheader = "" }) {
+  const F = MAIL_FONT, t = MAIL_TONES[tone] || MAIL_TONES.customer;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${title}</title>
+<style>@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.pic{width:96px!important}.half{display:block!important;width:100%!important;padding-bottom:14px!important}}</style></head>
+<body style="margin:0;padding:0;background:${MAIL_STONE}">${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>` : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${MAIL_STONE}" bgcolor="${MAIL_STONE}"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px">
+<tr><td align="center" style="padding:0 0 18px"><a href="https://misogimodel.com"><img src="${EMAIL_LOGO}" width="150" alt="Misogi Model" style="width:150px;height:auto;display:block;border:0"></a></td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td class="pad" bgcolor="${t.band}" style="background:${t.band};padding:22px 32px;border-radius:16px 16px 0 0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px"><tr><td style="font:600 13px/18px ${F};color:${t.kick}">${kicker}</td><td style="text-align:right;font:600 13px/18px ${F};color:${t.kick};white-space:nowrap">${date || ""}</td></tr></table>
+<h1 style="margin:0;font:800 26px/32px ${F};color:#ffffff">${title}</h1></td></tr>
+<tr><td class="pad" style="padding:22px 32px 26px;font:400 15px/24px ${F};color:${MAIL_INK}">${body}</td></tr>
+<tr><td class="pad" style="padding:22px 32px 28px;border-top:1px solid ${MAIL_LINE};font:400 13px/20px ${F};color:${MAIL_MUTED}">${footer}</td></tr>
+</table></td></tr></table></td></tr></table></body></html>`;
 }
-function signupNotePlain(email, first, source, count) {
+const mailP = (html, last) => `<p style="margin:0 0 ${last ? 0 : 14}px;font:400 15px/24px ${MAIL_FONT};color:${MAIL_INK}">${html}</p>`;
+const mailLabel = (s) => `<b style="display:block;font:700 14px/21px ${MAIL_FONT};color:${MAIL_INK}">${s}</b>`;
+const mailMuted = (s) => `<span style="color:${MAIL_MUTED}">${s}</span>`;
+const mailTwo = (a, b) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px"><tr>
+<td class="half" width="50%" style="vertical-align:top;font:400 14px/21px ${MAIL_FONT};color:${MAIL_INK};padding-right:12px">${a}</td>
+<td class="half" width="50%" style="vertical-align:top;font:400 14px/21px ${MAIL_FONT};color:${MAIL_INK}">${b}</td></tr></table>`;
+const YOU_FOOT = "Sent to you by misogimodel.com. Switch it off, or add copies, on the admin page under Emails.";
+const custFoot = (before = "", after = "") => `${before}Misogi Model&nbsp;&nbsp; <a href="https://misogimodel.com" style="color:${MAIL_INK}">misogimodel.com</a>${after}`;
+
+/* The plain built-in welcome and sign-up note, used when the Resend template isn't there (and for tests).
+   (2 Dec) In the card layout; the Resend templates welcome-card and signup-note-card are the same design. */
+function welcomePlain(first, unsub, date = mailDate()) {
+  const hi = first ? "Hi " + esc(first) + "," : "Hi,";
+  return { subject: "You're on the list",
+    html: cardEmail({ tone: "customer", kicker: "Mailing list", date: esc(date), title: hi + " you're on the list.",
+      body: mailP("Thanks for joining the Misogi Model list. You'll be the first to hear about new products, deals and updates.") + mailP("If you didn't sign up, or change your mind, you can unsubscribe at any time.", true),
+      footer: custFoot("", `<br><br><a href="${esc(unsub)}" style="color:${MAIL_MUTED}">Unsubscribe</a>`) }),
+    text: "Hi" + (first ? " " + first : "") + ", you're on the list.\n\nThanks for joining the Misogi Model list. You'll be the first to hear about new products, deals and updates.\n\nIf you didn't sign up, or change your mind, you can unsubscribe at any time:\n" + unsub + "\n\nMisogi Model  misogimodel.com" };
+}
+function signupNotePlain(email, first, source, count, date = mailDate()) {
   const where = source === "checkout" ? "checkout, with an order" : "the website";
   return { subject: "New sign-up: " + email + (source === "checkout" ? " (at checkout)" : ""),
-    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#0B0E12">
-<p style="margin:0 0 8px"><b>${esc(email)}</b>${first ? " (" + esc(first) + ")" : ""} has joined the mailing list from ${where}.</p>${count ? `
-<p style="margin:0 0 8px">Active subscribers now: <b>${esc(count)}</b></p>` : ""}
-<p style="margin:0;color:#5B6470;font-size:13px">Everyone on the list is under Audience → Contacts in Resend.</p></div>`,
+    html: cardEmail({ tone: "you", kicker: "Mailing list", date: esc(date), title: "New sign-up: " + esc(email),
+      body: mailTwo(mailLabel("Who") + esc(email) + (first ? " (" + esc(first) + ")" : ""), mailLabel("Where") + "From " + where)
+        + (count ? mailP("Active subscribers now: <b style=\"font-size:20px\">" + esc(count) + "</b>", true) : ""),
+      footer: "Everyone on the list is under Audience → Contacts in Resend.<br><br>" + YOU_FOOT }),
     text: email + (first ? " (" + first + ")" : "") + " has joined the mailing list from " + where + ".\n\n" + (count ? "Active subscribers now: " + count + "\n\n" : "") + "Everyone on the list is under Audience → Contacts in Resend." };
 }
 /* Copies, as the admin page's Emails section sets them: cc on an email to you, bcc on one to a customer. */
@@ -180,13 +212,13 @@ async function signupEmails(env, email, firstName, origin, source) {
   // the unsubscribe link also goes in the headers, so mail apps can show their own one-tap button
   if (welcome.on) jobs.push(sendTemplated(env, { from, to: [email], ...copies(welcome, false), ...(env.ORDER_EMAIL_TO ? { reply_to: env.ORDER_EMAIL_TO } : {}),
       headers: { "List-Unsubscribe": "<" + unsub + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } },
-    { id: env.NEWS_WELCOME_TEMPLATE || "newsletter-welcome", variables: { GREETING: first ? "Hi " + first + "," : "Hi,", UNSUBSCRIBE_URL: unsub } },
+    { id: env.NEWS_WELCOME_TEMPLATE || "welcome-card", variables: { GREETING: first ? "Hi " + first + "," : "Hi,", UNSUBSCRIBE_URL: unsub, DATE: mailDate() } },
     welcomePlain(first, unsub), "welcome"));
   if (note.on && env.ORDER_EMAIL_TO) {
     const count = await countSubscribers(env);
     jobs.push(sendTemplated(env, { from, to: [env.ORDER_EMAIL_TO], ...copies(note, true) },
-      { id: env.NEWS_NOTE_TEMPLATE || "newsletter-signup-note",
-        variables: { SIGNUP_EMAIL: email, SIGNUP_NAME: first ? " (" + first + ")" : "", SIGNUP_SOURCE: where, ...(count ? { SUBSCRIBER_COUNT: count } : {}) } },
+      { id: env.NEWS_NOTE_TEMPLATE || "signup-note-card",
+        variables: { SIGNUP_EMAIL: email, SIGNUP_NAME: first ? " (" + first + ")" : "", SIGNUP_SOURCE: where, DATE: mailDate(), ...(count ? { SUBSCRIBER_COUNT: count } : {}) } },
       signupNotePlain(email, first, source, count), "note to you"));
   }
   await Promise.all(jobs);
@@ -435,7 +467,7 @@ export const siteOf = (origin) => { let h = ""; try { h = new URL(origin).hostna
    icons', each with its finish (matte or standard) when the design says. */
 const finishWord = (f) => f === "matte" ? "matte" : f === "standard" ? "standard" : "";
 const colourWords = (name, hex, finish) => { const bits = [name, finishWord(finish)].filter(Boolean).join(", ");
-  return (bits ? bits + " " : "") + "(" + String(hex || "").toUpperCase() + ")"; };
+  return hex ? (bits ? bits + " " : "") + "(" + String(hex).toUpperCase() + ")" : bits; };   // (2 Dec) no "()" when there's no colour
 export function coloursLine(d) {
   const pr = d.print || {};
   if (!pr.on || !pr.scheme) return "plain";
@@ -486,26 +518,46 @@ export async function addToOrderSheet(env, rows) {
 }
 
 /* ---- paid: one email, every model, each with its print file ---- */
-function itemBlock(rec, p, origin, modelUrl, attached, tooBig) {
-  const d = rec.design || {}, f = d.frame || {}, texts = (f.texts || []).filter((t) => t && t.text).map((t) => t.text + (t.flip === true ? " (flipped 180°)" : ""));
-  const facts = [
-    ["Size", p.size.name + " (" + p.size.dims + ")"],
-    ["Centre", d.sel ? d.sel.lat + ", " + d.sel.lng : "—"],
-    ["Area", d.sel ? (d.sel.size / 1000).toFixed(2) + " km square" + (d.sel.rot ? ", turned " + d.sel.rot + "°" : "") : "—"],
-    ["Shape", f.outline === "hex" ? "Hexagon" : "Square"],
-    ["Colours", coloursLine(d)],
-    ["Frame", f.show ? "Yes" + (texts.length ? ": " + texts.join("\u00a0\u00a0 ") : "") : "No"],
-    ["Loose parts", looseParts(f)],
-    ["Route", routeLine(d, true)],
-    ["Icons", iconsLine(d)],
-    ["Price", money(p.subtotal, PRICING.currency)],
-  ].map(([k, v]) => `<tr><td style="color:#5B6470;padding-right:12px">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
-  return `<div style="margin:22px 0;padding-top:18px;border-top:1px solid #E5E8EE">
-<h3 style="margin:0 0 10px">${esc(rec.name || "A model")}</h3>
-<img src="${origin}/api/items/${rec.id}/preview.jpg" alt="" style="width:100%;max-width:420px;border-radius:12px">
-<table cellpadding="3" style="border-collapse:collapse;margin-top:8px">${facts}</table>
-<p style="margin:8px 0 0">${attached ? "Print file attached as " + esc(attached) + ". " : tooBig ? "Print file too big to attach (" + (tooBig / 1048576).toFixed(1) + " MB): download it from the link. " : ""}<a href="${modelUrl}">Download the print file</a>${rec.link ? `&nbsp;&nbsp; <a href="${esc(rec.link)}">Open the design in the studio</a>` : ""}</p>
-</div>`;
+/* (2 Dec) One model in your new order email: its picture, name and size, then what to print it with, a
+   bold label and the detail beside it, each colour as the admin page has its filament (name, matte or
+   standard, colour), then the buttons. The frame's words aren't listed: they're in the print file. */
+const capital = (w) => String(w || "").charAt(0).toUpperCase() + String(w || "").slice(1);
+export function colourDetail(d, settings) {
+  const pr = d.print || {};
+  if (!pr.on || !pr.scheme) return ["Plain"];
+  const cols = Array.isArray(pr.colours) ? pr.colours.slice(0, pr.count || pr.colours.length) : [];
+  const fil = (settings && settings.filaments) || [], way = ((settings && settings.colourWays) || []).find((c) => c.key === pr.scheme);
+  const up = (h) => String(h || "").toUpperCase();
+  return [pr.label || pr.scheme, ...cols.map((hex, i) => {
+    let f = way && fil.find((x) => x.id === way.slots[i]);
+    if (!f || up(f.hex) !== up(hex)) f = fil.find((x) => up(x.hex) === up(hex));   // the colour way changed since: go by the colour itself
+    return f ? colourWords(f.name, f.hex, f.finish) : up(hex);
+  })];
+}
+export function itemDetail(rec, settings) {
+  const d = rec.design || {}, f = d.frame || {};
+  const icons = d.icons || [], counts = new Map();
+  for (const ic of icons) { const k = colourWords(ic.colourName, ic.colour, ic.finish); counts.set(k, (counts.get(k) || 0) + 1); }
+  return [
+    ["Area", d.sel ? [d.sel.lat + ", " + d.sel.lng, (d.sel.size / 1000).toFixed(2) + " km square" + (d.sel.rot ? ", turned " + d.sel.rot + "°" : "")] : ["—"]],
+    ["Shape", [f.outline === "hex" ? "Hexagon" : "Square"]],
+    ["Colours", colourDetail(d, settings)],
+    ["Route", d.route ? [d.route.name || "Yes", ...(d.routeStyle && d.routeStyle.colour ? [colourWords(d.routeStyle.colourName, d.routeStyle.colour, d.routeStyle.finish)] : [])] : ["None"]],
+    ["Icons", icons.length ? [...counts].map(([k, n]) => k ? n + " × " + k : String(n)) : ["None"]],
+    ["Frame", [f.show ? capital(f.colour || "black") : "None"]],
+    ["Loose parts", [looseParts(f)]],
+  ];
+}
+function itemBlock(rec, p, origin, modelUrl, settings, last) {
+  const F = MAIL_FONT;
+  const facts = itemDetail(rec, settings).map(([k, v]) => `<tr><td style="vertical-align:top;padding:3px 12px 3px 0;font:700 13px/19px ${F};color:${MAIL_INK};white-space:nowrap">${esc(k)}</td><td style="vertical-align:top;padding:3px 0;font:400 13px/19px ${F};color:${MAIL_MUTED}">${v.map(esc).join("<br>")}</td></tr>`).join("");
+  const button = (href, words, solid) => `<a href="${esc(href)}" style="display:inline-block;margin-left:8px;padding:8px 14px;border-radius:8px;${solid ? "background:" + MAIL_TONES.you.band + ";color:#ffffff" : "border:1px solid " + MAIL_LINE + ";color:" + MAIL_INK};font:600 13px/18px ${F};text-decoration:none">${words}</a>`;
+  return `<tr><td style="padding:14px 0;${last ? "border-bottom:1px solid " + MAIL_LINE : ""}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="pic" width="140" style="width:140px;vertical-align:top;padding-right:16px"><img src="${esc(origin)}/api/items/${esc(rec.id)}/preview.jpg" width="140" alt="" style="width:100%;max-width:140px;height:auto;border-radius:10px;display:block;border:0"></td>
+<td style="vertical-align:top;font:400 14px/21px ${F};color:${MAIL_MUTED}"><b style="display:block;font:700 16px/22px ${F};color:${MAIL_INK}">${esc(rec.name || "A model")}</b>${esc(p.size.name + " (" + p.size.dims + ")")}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:6px">${facts}</table></td>
+<td style="vertical-align:top;text-align:right;font:600 15px/22px ${F};color:${MAIL_INK};white-space:nowrap;padding-left:10px">${money(p.subtotal, PRICING.currency)}</td></tr>
+<tr><td colspan="3" style="text-align:right;padding-top:10px">${rec.link ? button(rec.link, "Open in the studio", false) : ""}${button(modelUrl, "Download print file", true)}</td></tr></table></td></tr>`;
 }
 async function webhook(request, env) {
   const raw = await request.text();
@@ -528,7 +580,8 @@ async function webhook(request, env) {
   const cd = session.customer_details || {};
   const sd = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || {};
   const a = sd.address || cd.address || {};
-  const addr = [sd.name || cd.name, a.line1, a.line2, a.city, a.state, a.postal_code, a.country].filter(Boolean).map(esc).join("<br>");
+  const addr = [sd.name || cd.name, a.line1, a.line2, a.city, a.state, a.postal_code, a.country && countryName(a.country)].filter(Boolean).map((x) => esc(String(x).slice(0, 120))).join("<br>");
+  const settings = await loadSettings(env, siteOf(origin));
   let budget = EMAIL_ATTACH_BUDGET; const attachments = [], blocks = [], sheetRows = [];
   for (let i = 0; i < order.items.length; i++) {
     const itemId = order.items[i], rec = await readJSON(env, itemKey(itemId)) || { id: itemId };
@@ -537,9 +590,8 @@ async function webhook(request, env) {
     // the print file goes by the order number: MM-AB12C-1.zip, holding MM-AB12C-1.3mf (see serve)
     const fileName = short + "-" + (i + 1), filename = fileName + ".zip";
     if (rec.fileName !== fileName && rec.id) { rec.fileName = fileName; await writeJSON(env, itemKey(itemId), rec); }
-    let attached = "";
-    if (head && head.size <= budget) { attachments.push({ filename, path: modelUrl }); budget -= head.size; attached = filename; }
-    blocks.push(itemBlock(rec, p.items[i], origin, modelUrl, attached, head && !attached ? head.size : 0));
+    if (head && head.size <= budget) { attachments.push({ filename, path: modelUrl }); budget -= head.size; }
+    blocks.push(itemBlock(rec, p.items[i], origin, modelUrl, settings, i === order.items.length - 1));
     sheetRows.push(sheetRow(rec, p.items[i], { short, i, n: order.items.length, modelUrl }));
   }
   // a row for each model on the order sheet, first, so the email can say how that went; it never holds up the order
@@ -551,26 +603,21 @@ async function webhook(request, env) {
     "Delivery": p.shipping.label + " " + money(p.shipping.price, p.currency), "Order total": total,
     "Address": [a.line1, a.line2, a.city, a.state, a.postal_code, a.country].filter(Boolean).join(", "), "Updates": order.updates ? "Yes" : "No" });
   const sheetNote = await addToOrderSheet(env, sheetRows);
-  const n = order.items.length;
-  const html = `<div style="font-family:Inter,Arial,sans-serif;color:#0B0E12;max-width:640px">
-<h2 style="margin:0 0 4px">New order: ${n} ${n === 1 ? "model" : "models"}</h2>
-<p style="margin:0 0 16px;color:#5B6470">Order <b style="color:#0B0E12">${esc(short)}</b>&nbsp;&nbsp; ${esc(new Date().toUTCString())}<br><span style="font-size:12px">Reference ${esc(id)}</span></p>
-<h3>Send to</h3><p>${addr || "—"}<br>${esc(cd.email || "")}${cd.phone ? "<br>" + esc(cd.phone) : ""}</p>
-<p style="color:#5B6470">Wants updates by email: ${order.updates ? "yes" : "no"}</p>
-<table cellpadding="4" style="border-collapse:collapse;width:100%">
-${p.items.map((it, i) => `<tr><td>${i + 1}. ${esc(it.size.name)}${it.extras.length ? ", with " + esc(it.extras.join(", ")) : ""}</td><td align="right">${money(it.subtotal, p.currency)}</td></tr>`).join("")}
-<tr><td>${esc(deliveryName(p.shipping.label))}</td><td align="right">${money(p.shipping.price, p.currency)}</td></tr>
-<tr><td><b>Paid</b></td><td align="right"><b>${money(session.amount_total != null ? session.amount_total : p.total, p.currency)}</b></td></tr></table>
-${n > 1 ? `<p style="margin:18px 0 0;padding:12px 14px;border-radius:10px;background:#FDF1EC"><b>All ${n} models in one print file:</b> <a href="${esc(origin)}/admin/combine/?order=${esc(id)}" style="color:#C9461F;font-weight:600">join them into one 3MF</a><br><span style="color:#5B6470;font-size:12px">Opens with your admin sign-in and makes ${esc(short)}-all.3mf in your browser, each model's parts set side by side.</span></p>` : ""}
-${blocks.join("\n")}
-<p style="margin:22px 0 0;color:#5B6470;font-size:12px">Order sheet: ${esc(sheetNote)}</p>
-</div>`;
+  const n = order.items.length, F = MAIL_FONT, paid = money(session.amount_total != null ? session.amount_total : p.total, p.currency);
+  const html = cardEmail({ tone: "you", kicker: "Order " + esc(short), date: esc(mailDate()), title: "New order: " + n + " " + (n === 1 ? "model" : "models") + ", " + esc(paid),
+    body: mailTwo(mailLabel("Send to") + (addr || "—") + (cd.email || cd.phone ? "<br>" + mailMuted([cd.email, cd.phone].filter(Boolean).map(esc).join("<br>")) : ""),
+                  mailLabel("Delivery") + esc(deliveryName(p.shipping.label)) + (p.shipping.note ? "<br>" + mailMuted(esc(p.shipping.note)) : "") + "<br><br>" + mailLabel("Updates by email") + (order.updates ? "Yes" : "No"))
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px">${blocks.join("\n")}
+<tr><td style="padding:12px 0;border-bottom:1px solid ${MAIL_LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:400 15px/22px ${F};color:${MAIL_INK}">${esc(deliveryName(p.shipping.label))}</td><td style="text-align:right;font:600 15px/22px ${F};color:${MAIL_INK}">${money(p.shipping.price, p.currency)}</td></tr></table></td></tr>
+<tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:700 17px/24px ${F};color:${MAIL_INK}">Paid</td><td style="text-align:right;font:800 20px/24px ${F};color:${MAIL_INK}">${paid}</td></tr></table></td></tr></table>`
+      + (n > 1 ? `<p style="margin:18px 0 0;padding:12px 14px;border-radius:10px;background:#EAF0F7;font:400 14px/21px ${F};color:${MAIL_INK}"><b>All ${n} models in one print file:</b> <a href="${esc(origin)}/admin/combine/?order=${esc(id)}" style="color:${MAIL_TONES.you.band};font-weight:700">join them into one 3MF</a></p>` : ""),
+    footer: "Order sheet: " + esc(sheetNote) + "&nbsp;&nbsp; Reference " + esc(id) + "<br>" + (cd.email ? "Reply to this email to answer " + esc(String(sd.name || cd.name || "the customer").split(" ")[0]) + ".<br>" : "") + "<br>" + YOU_FOOT });
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
     body: JSON.stringify({
       from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>",
-      to: [env.ORDER_EMAIL_TO], ...copies(emailSetting(await loadSettings(env, siteOf(origin)), "newOrder"), true),
+      to: [env.ORDER_EMAIL_TO], ...copies(emailSetting(settings, "newOrder"), true),
       reply_to: cd.email || undefined,
       subject: "New order " + short + ": " + n + (n === 1 ? " model" : " models") + " — " + money(session.amount_total != null ? session.amount_total : p.total, p.currency),
       html, attachments,
@@ -581,7 +628,7 @@ ${blocks.join("\n")}
     const rec = await readJSON(env, itemKey(itemId));
     if (rec) { rec.status = "paid"; rec.order = id; await writeJSON(env, itemKey(itemId), rec); }
   }
-  const confirmOn = emailSetting(await loadSettings(env, siteOf(origin)), "orderConfirmation").on && EMAIL.test(String(cd.email || "").toLowerCase());
+  const confirmOn = emailSetting(settings, "orderConfirmation").on && EMAIL.test(String(cd.email || "").toLowerCase());
   Object.assign(order, { status: "emailed", paid: new Date().toISOString(), stripeSession: session.id,
                          customer: cd, amountPaid: session.amount_total, sheet: sheetNote, confirmation: confirmOn ? "pending" : "off" });
   await writeJSON(env, orderKey(id), order);
@@ -605,7 +652,6 @@ ${blocks.join("\n")}
    pictures, names and cost lines as the basket showed them, delivery and its time, the total paid, and
    where it's going. From the orders address; replies come to you. Its own on/off and copies (bcc) on
    the admin page's Emails section. ---- */
-const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-stone.png";   // the live site's, so it shows from Preview too
 export function cleanName(v) {
   return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim() : "";
 }
@@ -615,30 +661,21 @@ function countryName(code) {
 }
 export function confirmationEmail(o) {
   // o: { number, date, first, items: [{ name, picture, lines: [..], price }], delivery: { name, time, price }, total, address: [..] }
-  const F = "Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif", O = "#E4572E", INK = "#14181D", MUTED = "#5B6470", LINE = "#E6E2DA", STONE = "#F4F1EA";
+  const F = MAIL_FONT, INK = MAIL_INK, MUTED = MAIL_MUTED, LINE = MAIL_LINE;
   const hello = o.first ? "Thanks, " + o.first + ". Your order is in." : "Thanks. Your order is in.";
-  const rows = o.items.map((it) => `<tr><td style="padding:14px 0;border-bottom:1px solid ${LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+  // (2 Dec) no line between models: only under the last, above the delivery
+  const rows = o.items.map((it, i) => `<tr><td style="padding:14px 0;${i === o.items.length - 1 ? "border-bottom:1px solid " + LINE : ""}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td class="pic" width="140" style="width:140px;vertical-align:top;padding-right:16px">${it.picture ? `<img src="${esc(it.picture)}" width="140" alt="${esc(it.name)}" style="width:100%;max-width:140px;height:auto;border-radius:10px;display:block;border:0">` : ""}</td>
 <td style="vertical-align:top;font:400 14px/21px ${F};color:${MUTED}"><b style="display:block;font:700 16px/22px ${F};color:${INK};margin-bottom:2px">${esc(it.name)}</b>${it.lines.map(esc).join("<br>")}</td>
 <td style="vertical-align:top;text-align:right;font:600 15px/22px ${F};color:${INK};white-space:nowrap;padding-left:10px">${esc(it.price)}</td></tr></table></td></tr>`).join("");
   const d = o.delivery;
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Your order ${esc(o.number)}</title>
-<style>@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.pic{width:96px!important}.half{display:block!important;width:100%!important;padding-bottom:14px!important}}</style></head>
-<body style="margin:0;padding:0;background:${STONE}"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(hello)} Order ${esc(o.number)}: we print every model to order.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${STONE}" bgcolor="${STONE}"><tr><td align="center" style="padding:24px 10px">
-<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px">
-<tr><td align="center" style="padding:0 0 18px"><a href="https://misogimodel.com"><img src="${EMAIL_LOGO}" width="150" alt="Misogi Model" style="width:150px;height:auto;display:block;border:0"></a></td></tr>
-<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:16px;overflow:hidden"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-<tr><td class="pad" bgcolor="${O}" style="background:${O};padding:22px 32px;border-radius:16px 16px 0 0"><p style="margin:0 0 4px;font:600 13px/18px ${F};color:#FFE6DC">Order ${esc(o.number)}&nbsp;&nbsp; ${esc(o.date)}</p><h1 style="margin:0;font:800 26px/32px ${F};color:#ffffff">${esc(hello)}</h1></td></tr>
-<tr><td class="pad" style="padding:22px 32px 4px"><p style="margin:0;font:400 15px/24px ${F};color:${INK}">We print every model to order, and post it as soon as it's ready.</p></td></tr>
-<tr><td class="pad" style="padding:8px 32px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}
+  const body = mailP("We print every model to order, and post it as soon as it's ready.", true)
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 22px">${rows}
 <tr><td style="padding:12px 0;border-bottom:1px solid ${LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:400 15px/22px ${F};color:${INK}">${esc(d.name)}<br><span style="font-size:13px;color:${MUTED}">${esc(d.time)}</span></td><td style="text-align:right;vertical-align:top;font:600 15px/22px ${F};color:${INK}">${esc(d.price)}</td></tr></table></td></tr>
-<tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:700 17px/24px ${F};color:${INK}">Total paid</td><td style="text-align:right;font:800 20px/24px ${F};color:${INK}">${esc(o.total)}</td></tr></table></td></tr></table></td></tr>
-<tr><td class="pad" style="padding:0 32px 26px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td class="half" width="50%" style="vertical-align:top;font:400 14px/21px ${F};color:${INK};padding-right:12px"><b>Posting to</b><br>${o.address.length ? o.address.map(esc).join("<br>") : "The address you gave at checkout"}</td>
-<td class="half" width="50%" style="vertical-align:top;font:400 14px/21px ${F};color:${INK}"><b>Delivery</b><br>${esc(d.name)}<br><span style="color:${MUTED}">${esc(d.time)}</span></td></tr></table></td></tr>
-<tr><td class="pad" style="padding:22px 32px 28px;border-top:1px solid ${LINE};font:400 13px/20px ${F};color:${MUTED}">Questions about your order? Just reply to this email, or use our <a href="https://misogimodel.com/contact/" style="color:${INK}">contact page</a>. Quote your order number, ${esc(o.number)}.<br><br>Misogi Model&nbsp;&nbsp; <a href="https://misogimodel.com" style="color:${INK}">misogimodel.com</a></td></tr>
-</table></td></tr></table></td></tr></table></body></html>`;
+<tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:700 17px/24px ${F};color:${INK}">Total paid</td><td style="text-align:right;font:800 20px/24px ${F};color:${INK}">${esc(o.total)}</td></tr></table></td></tr></table>`
+    + mailTwo(mailLabel("Posting to") + (o.address.length ? o.address.map(esc).join("<br>") : "The address you gave at checkout"), mailLabel("Delivery") + esc(d.name) + "<br>" + mailMuted(esc(d.time)));
+  const html = cardEmail({ tone: "customer", kicker: "Order " + esc(o.number), date: esc(o.date), title: esc(hello), body, preheader: esc(hello) + " Order " + esc(o.number) + ": we print every model to order.",
+    footer: custFoot(`Questions about your order? Just reply to this email, or use our <a href="https://misogimodel.com/contact/" style="color:${INK}">contact page</a>. Quote your order number, ${esc(o.number)}.<br><br>`) });
   const text = [hello, "Order " + o.number + ", " + o.date, "", "We print every model to order, and post it as soon as it's ready.", "",
     ...o.items.flatMap((it) => [it.name + "  " + it.price, ...it.lines.map((l) => "  " + l), ""]),
     d.name + " (" + d.time + ")  " + d.price, "Total paid  " + o.total, "", "Posting to:", ...(o.address.length ? o.address : ["The address you gave at checkout"]), "",
@@ -784,24 +821,21 @@ const TOPICS = { order: "An order I've placed", design: "Help with a design", cu
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, n);
 /* The contact form's two emails: the message to you, and the short reply to the person who wrote. */
 function contactMessageEmail({ name, email, topic, order, message }) {
+  const first = name.split(" ")[0];
   return { subject: "Contact: " + TOPICS[topic] + " — " + name + (order ? " (order " + order + ")" : ""),
-    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#0B0E12">
-<h2 style="margin:0 0 12px">${esc(TOPICS[topic])}</h2>
-<p style="margin:0 0 4px"><b>From:</b> ${esc(name)} &lt;${esc(email)}&gt;</p>
-${order ? `<p style="margin:0 0 4px"><b>Order:</b> ${esc(order)}</p>` : ""}
-<p style="margin:16px 0 0;white-space:pre-wrap">${esc(message)}</p>
-<p style="margin:20px 0 0;color:#5B6470;font-size:13px">Sent from the contact page. Reply to this email to answer ${esc(name)}.</p></div>`,
+    html: cardEmail({ tone: "you", kicker: "Contact page", date: esc(mailDate()), title: "Message from " + esc(name),
+      body: mailTwo(mailLabel("From") + esc(name) + "<br>" + mailMuted(esc(email)), mailLabel("About") + esc(TOPICS[topic]) + (order ? "<br>" + mailMuted("Order " + esc(order)) : ""))
+        + `<div style="margin-top:10px;padding:14px 16px;border-radius:10px;background:#F6F4EF;border-left:3px solid ${MAIL_TONES.you.band};font:400 15px/24px ${MAIL_FONT};color:${MAIL_INK};white-space:pre-wrap">${esc(message)}</div>`,
+      footer: "Reply to this email to answer " + esc(first) + ".<br><br>" + YOU_FOOT }),
     text: TOPICS[topic] + "\nFrom: " + name + " <" + email + ">\n" + (order ? "Order: " + order + "\n" : "") + "\n" + message };
 }
 function contactReplyEmail({ name, topic, order }) {
   const first = name.split(" ")[0], about = TOPICS[topic].charAt(0).toLowerCase() + TOPICS[topic].slice(1);
   return { subject: "We've got your message",
-    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#0B0E12">
-<p style="margin:0 0 12px">Hi ${esc(first)},</p>
-<p style="margin:0 0 12px">Thanks for getting in touch about ${esc(about)}${order ? " (order " + esc(order) + ")" : ""}. We've got your message and will reply to this address as soon as we can.</p>
-<p style="margin:0 0 12px">If you think of anything else, just reply to this email.</p>
-<p style="margin:0">misogimodel</p></div>`,
-    text: "Hi " + first + ",\n\nThanks for getting in touch about " + about + (order ? " (order " + order + ")" : "") + ". We've got your message and will reply to this address as soon as we can.\n\nIf you think of anything else, just reply to this email.\n\nmisogimodel" };
+    html: cardEmail({ tone: "customer", kicker: "Contact", date: esc(mailDate()), title: "Thanks, " + esc(first) + ". We've got your message.",
+      body: mailP("Thanks for getting in touch about " + esc(about) + (order ? " (order " + esc(order) + ")" : "") + ". We'll reply to this address as soon as we can.") + mailP("If you think of anything else, just reply to this email.", true),
+      footer: custFoot() }),
+    text: "Hi " + first + ",\n\nThanks for getting in touch about " + about + (order ? " (order " + order + ")" : "") + ". We've got your message and will reply to this address as soon as we can.\n\nIf you think of anything else, just reply to this email.\n\nMisogi Model  misogimodel.com" };
 }
 async function contact(request, env) {
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "The contact form isn't switched on just yet");
@@ -918,9 +952,9 @@ async function testEmail(env, origin, key) {
   else if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample)) })).ok;
   else if (key === "contactReply") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactReplyEmail(sample)) })).ok;
   else if (key === "welcome") ok = await sendTemplated(env, { from: newsFrom, ...to, subject: "[Test] You're on the list" },
-    { id: env.NEWS_WELCOME_TEMPLATE || "newsletter-welcome", variables: { GREETING: "Hi Sam,", UNSUBSCRIBE_URL: unsub } }, tag(welcomePlain("Sam", unsub)), "test welcome");
+    { id: env.NEWS_WELCOME_TEMPLATE || "welcome-card", variables: { GREETING: "Hi Sam,", UNSUBSCRIBE_URL: unsub, DATE: mailDate() } }, tag(welcomePlain("Sam", unsub)), "test welcome");
   else ok = await sendTemplated(env, { from: newsFrom, ...to, subject: "[Test] New sign-up: sam@example.com" },
-    { id: env.NEWS_NOTE_TEMPLATE || "newsletter-signup-note", variables: { SIGNUP_EMAIL: "sam@example.com", SIGNUP_NAME: " (Sam)", SIGNUP_SOURCE: "the website", SUBSCRIBER_COUNT: "42" } },
+    { id: env.NEWS_NOTE_TEMPLATE || "signup-note-card", variables: { SIGNUP_EMAIL: "sam@example.com", SIGNUP_NAME: " (Sam)", SIGNUP_SOURCE: "the website", SUBSCRIBER_COUNT: "42", DATE: mailDate() } },
     tag(signupNotePlain("sam@example.com", "Sam", "website", "42")), "test sign-up note");
   return ok ? json({ ok: true, sentTo: "your inbox" }) : fail(502, "Resend didn't send it. Please try again in a minute.");
 }

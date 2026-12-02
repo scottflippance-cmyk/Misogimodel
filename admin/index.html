@@ -281,6 +281,11 @@ section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
 .mail b{font-size:14.5px}.mail .who{color:var(--muted);font-size:12.5px;margin-top:1px}
 .mail .to{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#EFEDE8;color:var(--muted);margin-left:6px;vertical-align:1px;font-weight:500}
 .mail .to.c{background:#E6F0FA;color:#1F5E8C}
+/* (2 Dec) the emails in two groups, each led by a bigger pill in its colour */
+.mgrp{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:22px 0 4px}
+.mgrp .pill{display:inline-block;font-size:14px;font-weight:700;padding:5px 14px;border-radius:999px;background:#EFEDE8;color:#3A424C}
+.mgrp.c .pill{background:#E6F0FA;color:#1F5E8C}
+.mgrp .sub{color:var(--muted);font-size:13px}
 .mail .acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .mail .tog{margin-top:3px}
 .mail .copies{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
@@ -1042,7 +1047,11 @@ const TESTABLE = ["orderConfirmation", "contactMessage", "contactReply", "welcom
 function renderEmails() {
   const sec = $("emails");
   sec.replaceChildren(...head("emails", "Emails", "What the site sends. Switch one off and it isn't sent. Copies go to up to " + S.MAX_COPIES + " more addresses: in cc on the emails to you, in bcc on the ones to customers, so they never see who else got it. Where the emails to you go, and who they're from, stays in Cloudflare's settings. The look and wording of the newsletter emails are edited in Resend, under Templates."));
-  for (const [key, name, to, when, always] of S.EMAILS) {
+  // (2 Dec) the customers' emails first, then yours, each group under its own pill
+  const groups = [["customer", "Emails to customers", "Orange band. Copies go in bcc, so customers never see who else got them."], ["you", "Emails to you", "Navy band. Copies go in cc."]];
+  for (const [who, title, sub] of groups) {
+  sec.append(el("div", { class: "mgrp" + (who === "customer" ? " c" : ""), "data-group": who }, el("span", { class: "pill" }, title), el("span", { class: "sub" }, sub)));
+  for (const [key, name, to, when, always] of S.EMAILS.filter((x) => x[2] === who)) {
     const e = work.emails[key] || (work.emails[key] = { on: true, copy: [] });
     const row = el("div", { class: "mail" + (e.on ? "" : " off"), "data-email": key });
     const test = TESTABLE.includes(key)
@@ -1062,6 +1071,7 @@ function renderEmails() {
       const ins = sec.querySelectorAll('[data-email="' + key + '"] input'); ins[ins.length - 1].focus(); } }, "+ Add a copy"));
     row.append(copies);
     sec.append(row);
+  }
   }
 }
 // a copy address that's wrong is outlined in red, as well as listed on the right
