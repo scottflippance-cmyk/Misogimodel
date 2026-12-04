@@ -66,6 +66,10 @@
        POST /api/admin/test-email          { email }: a test of one email, to you alone.
        GET  /api/admin/history             the history of saves and copies, newest first (?before=<key> for more).
        GET  /api/admin/orders/<id>/files   an order's print-file links, for /admin/combine/ to join in the browser.
+       GET  /api/admin/orders              (4 Dec) paid orders, newest first, for the Orders tab.
+       POST /api/admin/orders/<id>/step    { step }: To print, Printing, Printed, Packed or Cancelled (the sheet follows).
+       POST /api/admin/orders/<id>/posted  { carrier, tracking, link, other, email }: marks it posted, once, and
+                                           (unless email is false) sends the customer the "on its way" email.
        POST /api/basket-check              { items: [{ id, token }] } -> which models hold something switched off
                                            since they went in the basket (and so can't be checked out).
      The admin ones need Cloudflare Access's signed pass for ADMIN_EMAIL, checked here as well as at the door. */
@@ -147,8 +151,8 @@ const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-clear.png", EMAIL_
 export const mailDate = (when) => new Date(when || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 export function cardEmail({ tone, kicker, date, title, body, footer, preheader = "" }) {
   const F = MAIL_FONT, t = MAIL_TONES[tone] || MAIL_TONES.customer, bg = EMAIL_IMG + t.bg, bgCss = `${MAIL_STONE};background-image:url(${bg});background-position:center top;background-size:1600px auto;background-repeat:repeat-y`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${title}</title>
-<style>@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.pic{width:96px!important}.half{display:block!important;width:100%!important;padding-bottom:14px!important}}</style></head>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="format-detection" content="telephone=no,address=no,email=no,date=no"><title>${title}</title>
+<style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.pic{width:96px!important}.half{display:block!important;width:100%!important;padding-bottom:14px!important}}</style></head>
 <body style="margin:0;padding:0;background-color:${bgCss}">${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>` : ""}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${bg}" style="background-color:${bgCss}" bgcolor="${MAIL_STONE}"><tr><td align="center" style="padding:24px 10px">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px">
@@ -161,6 +165,9 @@ export function cardEmail({ tone, kicker, date, title, body, footer, preheader =
 <tr><td class="pad" style="padding:22px 32px 28px;border-top:1px solid ${MAIL_LINE};font:400 13px/20px ${F};color:${MAIL_MUTED}">${footer}</td></tr>
 </table></td></tr></table></td></tr></table></body></html>`;
 }
+// (4 Dec) Gmail links anything that looks like an address to Google Maps: an invisible break before each
+// space stops it seeing one, and the line looks and reads the same
+export const plainAddr = (line) => esc(line).replace(/ /g, "&#8204; ");
 const mailP = (html, last) => `<p style="margin:0 0 ${last ? 0 : 14}px;font:400 15px/24px ${MAIL_FONT};color:${MAIL_INK}">${html}</p>`;
 const mailLabel = (s) => `<b style="display:block;font:700 14px/21px ${MAIL_FONT};color:${MAIL_INK}">${s}</b>`;
 const mailMuted = (s) => `<span style="color:${MAIL_MUTED}">${s}</span>`;
@@ -463,7 +470,7 @@ export function looseParts(f) {
    so each has its own status as it is printed. Every add-on is a column of its own. ---- */
 export const SHEET_COLUMNS = ["Order", "Model", "Date", "Site", "Payment", "Customer", "Email", "Phone",
   "Model name", "Size", "Shape", "Frame", "Frame text", "Route", "Icons", "Colours",
-  "Model price", "Delivery", "Order total", "Address", "Updates", "Print file", "Studio link", "Status", "Tracking no.", "Notes"];
+  "Model price", "Delivery", "Order total", "Address", "Updates", "Print file", "Studio link", "Status", "Posted", "Carrier", "Tracking no.", "Feedback", "Notes"];
 // the preview branch (preview.misogimodel.pages.dev) and Cloudflare's per-upload addresses are a
 // label in front of the site's own pages.dev name; misogimodel.com and misogimodel.pages.dev are live
 export const siteOf = (origin) => { let h = ""; try { h = new URL(origin).hostname; } catch (e) {}
@@ -520,6 +527,29 @@ export async function addToOrderSheet(env, rows) {
         : "HTTP " + r.status + (r.status === 404 ? " (is ORDER_SHEET_URL the web app's /exec address?)" : "");
     console.log("order sheet: " + why); return "failed: " + why;
   } catch (e) { console.log("order sheet: " + e.message); return "failed: " + e.message; }
+}
+
+/* (4 Dec) The admin page is the master: when an order's step changes, or it's posted, every row of it on
+   the sheet is brought up to date (Status, Posted, Carrier, Tracking no., Feedback). The sheet's script
+   needs the "update" part (order-sheet.gs, 4 Dec); an older script just adds nothing. Never holds anything up. */
+export async function updateOrderSheet(env, number, fields) {
+  if (!env.ORDER_SHEET_URL || !env.ORDER_SHEET_SECRET) return "not set up";
+  try {
+    const r = await fetch(env.ORDER_SHEET_URL, { method: "POST", redirect: "follow", headers: { "content-type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ secret: env.ORDER_SHEET_SECRET, action: "update", columns: SHEET_COLUMNS, order: number, fields }) });
+    const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+    if (r.ok && j && j.ok && j.updated != null) return "updated " + j.updated + (j.updated === 1 ? " row" : " rows");
+    if (r.ok && j && j.ok) return "the sheet's script needs updating (it doesn't know how to update rows yet)";
+    return "failed: " + (j && j.error ? j.error : "HTTP " + r.status);
+  } catch (e) { return "failed: " + e.message; }
+}
+export const STEPS = [["toprint", "To print"], ["printing", "Printing"], ["printed", "Printed"], ["packed", "Packed"], ["posted", "Posted"], ["cancelled", "Cancelled"]];
+const stepName = (k) => (STEPS.find((x) => x[0] === k) || STEPS[0])[1];
+export const stepOf = (o) => o.posted ? "posted" : STEPS.some((x) => x[0] === o.step && x[0] !== "posted") ? o.step : "toprint";
+function sheetFields(o) {
+  const ps = o.posted || {}, fb = o.feedback || {};
+  return { "Status": stepName(stepOf(o)), "Posted": ps.at ? ps.at.slice(0, 10) : "", "Carrier": ps.name || "", "Tracking no.": ps.number || "",
+           "Feedback": fb.rating ? "★".repeat(fb.rating) + " " + fb.rating : "" };
 }
 
 /* ---- paid: one email, every model, each with its print file ---- */
@@ -585,7 +615,7 @@ async function webhook(request, env) {
   const cd = session.customer_details || {};
   const sd = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || {};
   const a = sd.address || cd.address || {};
-  const addr = [sd.name || cd.name, a.line1, a.line2, a.city, a.state, a.postal_code, a.country && countryName(a.country)].filter(Boolean).map((x) => esc(String(x).slice(0, 120))).join("<br>");
+  const addr = [sd.name || cd.name, a.line1, a.line2, a.city, a.state, a.postal_code, a.country && countryName(a.country)].filter(Boolean).map((x) => plainAddr(String(x).slice(0, 120))).join("<br>");
   const settings = await loadSettings(env, siteOf(origin));
   let budget = EMAIL_ATTACH_BUDGET; const attachments = [], blocks = [], sheetRows = [];
   for (let i = 0; i < order.items.length; i++) {
@@ -615,6 +645,7 @@ async function webhook(request, env) {
       + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px">${blocks.join("\n")}
 <tr><td style="padding:12px 0;border-bottom:1px solid ${MAIL_LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:400 15px/22px ${F};color:${MAIL_INK}">${esc(deliveryName(p.shipping.label))}</td><td style="text-align:right;font:600 15px/22px ${F};color:${MAIL_INK}">${money(p.shipping.price, p.currency)}</td></tr></table></td></tr>
 <tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:700 17px/24px ${F};color:${MAIL_INK}">Paid</td><td style="text-align:right;font:800 20px/24px ${F};color:${MAIL_INK}">${paid}</td></tr></table></td></tr></table>`
+      + `<p style="margin:18px 0 0;text-align:right"><a href="${esc(origin)}/admin/?order=${esc(id)}#orders" style="display:inline-block;padding:9px 14px;border-radius:8px;background:${MAIL_TONES.you.band};color:#ffffff;font:600 13px/18px ${F};text-decoration:none">Mark as posted when it ships</a></p>`
       + (n > 1 ? `<p style="margin:18px 0 0;padding:12px 14px;border-radius:10px;background:#EAF0F7;font:400 14px/21px ${F};color:${MAIL_INK}"><b>All ${n} models in one print file:</b> <a href="${esc(origin)}/admin/combine/?order=${esc(id)}" style="color:${MAIL_TONES.you.band};font-weight:700">join them into one 3MF</a></p>` : ""),
     footer: "Order sheet: " + esc(sheetNote) + "&nbsp;&nbsp; Reference " + esc(id) });   // (2 Dec) no reply or switch-off lines here
   const r = await fetch("https://api.resend.com/emails", {
@@ -635,7 +666,8 @@ async function webhook(request, env) {
   }
   const confirmOn = emailSetting(settings, "orderConfirmation").on && EMAIL.test(String(cd.email || "").toLowerCase());
   Object.assign(order, { status: "emailed", paid: new Date().toISOString(), stripeSession: session.id,
-                         customer: cd, amountPaid: session.amount_total, sheet: sheetNote, confirmation: confirmOn ? "pending" : "off" });
+                         customer: cd, amountPaid: session.amount_total, sheet: sheetNote, confirmation: confirmOn ? "pending" : "off",
+                         shipTo: { name: sd.name || cd.name || "", address: a } });   // (4 Dec) where it's going, for the Orders tab and the "on its way" email
   await writeJSON(env, orderKey(id), order);
   // They left "send me updates" ticked: put their address on the mailing list and, if they're new to
   // it, send the same welcome (with its Unsubscribe button) and note to you as the footer's box does.
@@ -674,14 +706,14 @@ export function confirmationEmail(o) {
 <td style="vertical-align:top;font:400 14px/21px ${F};color:${MUTED}"><b style="display:block;font:700 16px/22px ${F};color:${INK};margin-bottom:2px">${esc(it.name)}</b>${it.lines.map(esc).join("<br>")}</td>
 <td style="vertical-align:top;text-align:right;font:600 15px/22px ${F};color:${INK};white-space:nowrap;padding-left:10px">${esc(it.price)}</td></tr></table></td></tr>`).join("");
   const d = o.delivery;
-  const body = mailP("We print every model to order, and post it as soon as it's ready.", true)
+  const body = mailP(o.willEmailPosted ? "We print every model to order, and we'll email you again when it's posted." : "We print every model to order, and post it as soon as it's ready.", true)
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 22px">${rows}
 <tr><td style="padding:12px 0;border-bottom:1px solid ${LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:400 15px/22px ${F};color:${INK}">${esc(d.name)}<br><span style="font-size:13px;color:${MUTED}">${esc(d.time)}</span></td><td style="text-align:right;vertical-align:top;font:600 15px/22px ${F};color:${INK}">${esc(d.price)}</td></tr></table></td></tr>
 <tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:700 17px/24px ${F};color:${INK}">Total paid</td><td style="text-align:right;font:800 20px/24px ${F};color:${INK}">${esc(o.total)}</td></tr></table></td></tr></table>`
-    + mailTwo(mailLabel("Posting to") + (o.address.length ? o.address.map(esc).join("<br>") : "The address you gave at checkout"), mailLabel("Delivery") + esc(d.name) + "<br>" + mailMuted(esc(d.time)));
+    + mailTwo(mailLabel("Posting to") + (o.address.length ? o.address.map(plainAddr).join("<br>") : "The address you gave at checkout"), mailLabel("Delivery") + esc(d.name) + "<br>" + mailMuted(esc(d.time)));
   const html = cardEmail({ tone: "customer", kicker: "Order " + esc(o.number), date: esc(o.date), title: esc(hello), body, preheader: esc(hello) + " Order " + esc(o.number) + ": we print every model to order.",
     footer: custFoot(`Questions about your order? Just reply to this email, or use our <a href="https://misogimodel.com/contact/" style="color:${INK}">contact page</a>. Quote your order number, ${esc(o.number)}.<br><br>`) });
-  const text = [hello, "Order " + o.number + ", " + o.date, "", "We print every model to order, and post it as soon as it's ready.", "",
+  const text = [hello, "Order " + o.number + ", " + o.date, "", o.willEmailPosted ? "We print every model to order, and we'll email you again when it's posted." : "We print every model to order, and post it as soon as it's ready.", "",
     ...o.items.flatMap((it) => [it.name + "  " + it.price, ...it.lines.map((l) => "  " + l), ""]),
     d.name + " (" + d.time + ")  " + d.price, "Total paid  " + o.total, "", "Posting to:", ...(o.address.length ? o.address : ["The address you gave at checkout"]), "",
     "Questions about your order? Just reply to this email, or use https://misogimodel.com/contact/ and quote " + o.number + ".", "", "Misogi Model  misogimodel.com"].join("\n");
@@ -690,13 +722,13 @@ export function confirmationEmail(o) {
 async function confirmCustomer(env, origin, order, session) {
   try {
     const cd = session.customer_details || {}, email = String(cd.email || "").trim();
-    const settings = await loadSettings(env, siteOf(origin)), set = emailSetting(settings, "orderConfirmation");
+    const settings = await loadSettings(env, siteOf(origin)), set = emailSetting(settings, "orderConfirmation"), willEmailPosted = emailSetting(settings, "orderPosted").on;
     if (!set.on || !EMAIL.test(email.toLowerCase()) || !env.RESEND_API_KEY) { order.confirmation = "off"; await writeJSON(env, orderKey(order.id), order); return true; }
     const p = order.price, cur = p.currency;
     const sd = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || {}, a = sd.address || cd.address || {};
     const items = order.items.map((itemId, i) => ({ name: (order.names && order.names[i]) || "Model " + (i + 1), picture: origin + "/api/items/" + itemId + "/preview.jpg",
       lines: p.items[i].lines.map(costLine), price: money(p.items[i].subtotal, cur) }));
-    const o = { number: order.number || order.id.slice(0, 8), first: cleanName(String(sd.name || cd.name || "").split(" ")[0]).slice(0, 30),
+    const o = { willEmailPosted, number: order.number || order.id.slice(0, 8), first: cleanName(String(sd.name || cd.name || "").split(" ")[0]).slice(0, 30),
       date: new Date(order.paid || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }),
       items, delivery: { name: deliveryName(p.shipping.label), time: (p.shipping.note || "") + " once it's posted", price: p.shipping.price ? money(p.shipping.price, cur) : "Free" },
       total: money(session.amount_total != null ? session.amount_total : p.total, cur),
@@ -939,7 +971,7 @@ export async function verifyAccess(request, env, now = Date.now()) {
    to its copies or to anyone else), with "[Test]" in front of its subject. It goes whether the email is
    switched on or not, so you can look before you switch it on. The new order email can't be faked this
    way: a test order on Preview sends the real thing. */
-export const TESTABLE = ["orderConfirmation", "contactMessage", "contactReply", "welcome", "signupNote"];
+export const TESTABLE = ["orderConfirmation", "orderPosted", "contactMessage", "contactReply", "welcome", "signupNote"];
 async function testEmail(env, origin, key) {
   if (!TESTABLE.includes(key)) return fail(400, key === "newOrder" ? "Place a test order on the Preview site to see this one." : "There's no email called that.");
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "Emails aren't set up on this site (RESEND_API_KEY and ORDER_EMAIL_TO).");
@@ -951,8 +983,13 @@ async function testEmail(env, origin, key) {
   let ok;
   if (key === "orderConfirmation") { const m = confirmationEmail({ number: "MM-AB12C", date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }), first: "Sam",
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", lines: ["The Expedition (25 cm \u00d7 25 cm)", "Custom 3D route", "Custom frame with engraved text"], price: "£124.00" },
-              { name: "Custom Model 2", picture: "", lines: ["The Adventure (15 cm \u00d7 15 cm)"], price: "£49.00" }],
+              { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", lines: ["The Adventure (15 cm \u00d7 15 cm)"], price: "£49.00" }],
       delivery: { name: "UK standard delivery", time: "3–5 working days once it's posted", price: "£3.95" }, total: "£176.95", address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] });
+    ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
+  else if (key === "orderPosted") { const m = postedEmail({ number: "MM-AB12C", date: mailDate(), first: "Sam", track: tracking({ carrier: "royalmail", tracking: "AB123456789GB" }),
+      items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },
+              { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }],
+      delivery: { name: "UK standard delivery", time: "3–5 working days" }, address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] });
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
   else if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample)) })).ok;
   else if (key === "contactReply") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactReplyEmail(sample)) })).ok;
@@ -984,6 +1021,132 @@ async function history(env, url) {
     if (!e) return null; const { settings, ...rest } = e; return { key, ...rest }; }))).filter(Boolean);
   return json({ entries, next: keys.length > limit ? page[page.length - 1] : null });
 }
+/* ---- (4 Dec) Orders: the paid ones, for the admin page's Orders tab, and marking one posted, which
+   sends the customer the "on its way" email (orange, like the confirmation) with the carrier and any
+   tracking number. An order is marked posted once only, and its status is left as it was ("emailed"),
+   so a repeated payment event from Stripe still finds it already handled. ---- */
+export const CARRIERS = {
+  royalmail: ["Royal Mail", "https://www.royalmail.com/track-your-item#/tracking-results/"],
+  evri: ["Evri", "https://www.evri.com/track/parcel/"],
+  dpd: ["DPD", "https://track.dpd.co.uk/parcels/"],
+  parcelforce: ["Parcelforce", "https://www.parcelforce.com/track-trace?trackNumber="],
+  ups: ["UPS", "https://www.ups.com/track?loc=en_GB&tracknum="],
+  dhl: ["DHL", "https://www.dhl.com/gb-en/home/tracking/tracking-parcel.html?submit=1&tracking-id="],
+  other: ["", ""],
+};
+// what the customer is told: { carrier, name, number, link }, or { error }
+export function tracking({ carrier, tracking: num, link, other } = {}) {
+  const key = String(carrier || "");
+  if (!Object.prototype.hasOwnProperty.call(CARRIERS, key)) return { error: "Choose who you posted it with." };
+  const number = String(num || "").replace(/\s+/g, "").toUpperCase();
+  if (number && !/^[A-Z0-9-]{4,40}$/.test(number)) return { error: "That tracking number doesn't look right: letters and numbers only." };
+  if (key !== "other") return { carrier: key, name: CARRIERS[key][0], number, link: number ? CARRIERS[key][1] + encodeURIComponent(number) : "" };
+  const name = cleanName(other).slice(0, 40), raw = String(link || "").trim();
+  let url = "";
+  if (raw) {
+    try { const u = new URL(raw); if (u.protocol !== "https:" || raw.length > 500) throw 0; url = u.href; }
+    catch (e) { return { error: "The tracking link needs to be a full web address, starting https://" }; }
+  }
+  return { carrier: "other", name: name || "our courier", number, link: url };
+}
+const orderFirst = (o) => cleanName(String((o.shipTo && o.shipTo.name) || (o.customer && o.customer.name) || "").split(" ")[0]).slice(0, 30);
+function orderAddress(o) {
+  const a = (o.shipTo && o.shipTo.address) || (o.customer && o.customer.address) || {};
+  return { a, lines: [(o.shipTo && o.shipTo.name) || (o.customer && o.customer.name), a.line1, a.line2, a.city, a.state, a.postal_code, a.country && countryName(a.country)].filter(Boolean).map((x) => String(x).slice(0, 120)) };
+}
+function orderRow(o, origin) {
+  const p = o.price || {}, cur = p.currency || PRICING.currency, { a } = orderAddress(o);
+  return { id: o.id, number: o.number || o.id.slice(0, 8), paid: o.paid || o.created,
+    name: String((o.shipTo && o.shipTo.name) || (o.customer && o.customer.name) || "").slice(0, 80), first: orderFirst(o), town: String(a.city || "").slice(0, 60),
+    models: o.items.length, total: money(o.amountPaid != null ? o.amountPaid : p.total, cur),
+    delivery: p.shipping ? deliveryName(p.shipping.label) : "", time: (p.shipping && p.shipping.note) || "",
+    pictures: o.items.slice(0, 4).map((id) => origin + "/api/items/" + id + "/preview.jpg"),
+    canEmail: EMAIL.test(String((o.customer && o.customer.email) || "").toLowerCase()), posted: o.posted || null,
+    step: stepOf(o), stepAt: o.stepAt || null,
+    feedback: o.feedback && o.feedback.rating ? { rating: o.feedback.rating, at: o.feedback.at } : o.feedback && o.feedback.asked ? { asked: o.feedback.asked } : null };
+}
+export async function paidOrders(env, origin) {
+  const keys = []; let cursor;
+  for (let i = 0; i < 10; i++) {                                 // up to 10,000 orders: plenty for a long while
+    const page = await env.ORDERS.list({ prefix: "orders/", limit: 1000, ...(cursor ? { cursor } : {}) });
+    keys.push(...page.objects.map((o) => o.key).filter((k) => /^orders\/[0-9a-f-]{36}\.json$/.test(k)));
+    if (!page.truncated) break; cursor = page.cursor;
+  }
+  const out = [];
+  for (let i = 0; i < keys.length; i += 25) {
+    const batch = await Promise.all(keys.slice(i, i + 25).map((k) => readJSON(env, k).catch(() => null)));
+    for (const o of batch) if (o && o.status === "emailed" && Array.isArray(o.items)) out.push(orderRow(o, origin));
+  }
+  return out.sort((x, y) => String(y.paid).localeCompare(String(x.paid)));
+}
+export function postedEmail(o) {
+  // o: { number, date, first, carrier, number, track: { name, number, link }, items: [{ name, picture, size }], delivery: { name, time }, address: [..] }
+  const F = MAIL_FONT, INK = MAIL_INK, MUTED = MAIL_MUTED, LINE = MAIL_LINE, t = o.track;
+  const hello = (o.first ? "Good news, " + o.first + ". " : "Good news. ") + "Your order is on its way.";
+  const nb = (s) => `<span style="white-space:nowrap">${esc(s)}</span>`;
+  const rows = o.items.map((it, i) => `<tr><td style="padding:12px 0;${i === o.items.length - 1 ? "border-bottom:1px solid " + LINE : ""}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="pic" width="96" style="width:96px;vertical-align:top;padding-right:14px">${it.picture ? `<img src="${esc(it.picture)}" width="96" alt="${esc(it.name)}" style="width:100%;max-width:96px;height:auto;border-radius:8px;display:block;border:0">` : ""}</td>
+<td style="vertical-align:top;font:400 14px/21px ${F};color:${MUTED}"><b style="display:block;font:700 16px/22px ${F};color:${INK}">${esc(it.name)}</b>${esc(it.size)}</td></tr></table></td></tr>`).join("");
+  const box = t.number || t.link ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 18px" bgcolor="#FFF3EE"><tr>
+<td style="padding:16px 18px;border-radius:12px 0 0 12px;background:#FFF3EE;font:400 14px/21px ${F};color:${INK}"><b style="display:block;font:700 14px/21px ${F}">${esc(t.name)} tracking</b>${t.number ? esc(t.number) : "Follow it with the link"}</td>
+<td style="padding:16px 18px;border-radius:0 12px 12px 0;background:#FFF3EE;text-align:right;vertical-align:middle">${t.link ? `<a href="${esc(t.link)}" style="display:inline-block;padding:10px 16px;border-radius:10px;background:${MAIL_TONES.customer.band};color:#ffffff;font:700 14px/18px ${F};text-decoration:none;white-space:nowrap">Track your parcel</a>` : ""}</td></tr></table>` : "";
+  const body = mailP("We posted your order today with " + esc(t.name) + "." + (o.delivery.time ? " " + esc(o.delivery.name) + " takes " + nb(o.delivery.time) + "." : ""), !box)
+    + box + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px">${rows}</table>`
+    + mailTwo(mailLabel("Posting to") + (o.address.length ? o.address.map(plainAddr).join("<br>") : "The address you gave at checkout"),
+              mailLabel("Delivery") + esc(o.delivery.name) + (o.delivery.time ? "<br>" + mailMuted(nb(o.delivery.time)) : ""));
+  const html = cardEmail({ tone: "customer", kicker: "Order " + esc(o.number), date: esc(o.date), title: esc(hello), body, preheader: esc(hello),
+    footer: custFoot(`Questions about your order? Just reply to this email, or use our <a href="https://misogimodel.com/contact/" style="color:${INK}">contact page</a>. Quote your order number, ${esc(o.number)}.<br><br>`) });
+  const text = [hello, "Order " + o.number + ", " + o.date, "", "We posted your order today with " + t.name + "." + (o.delivery.time ? " " + o.delivery.name + " takes " + o.delivery.time + "." : ""),
+    ...(t.number ? ["", t.name + " tracking: " + t.number] : []), ...(t.link ? ["Track your parcel: " + t.link] : []), "",
+    ...o.items.map((it) => it.name + "  " + it.size), "", "Posting to:", ...(o.address.length ? o.address : ["The address you gave at checkout"]), "",
+    "Questions about your order? Just reply to this email, or use https://misogimodel.com/contact/ and quote " + o.number + ".", "", "Misogi Model  misogimodel.com"].join("\n");
+  return { subject: "Your Misogi Model order " + o.number + " is on its way", html, text };
+}
+function postedDetails(order, origin, track) {
+  const p = order.price || {}, cur = p.currency || PRICING.currency;
+  return { number: order.number || order.id.slice(0, 8), date: mailDate(), first: orderFirst(order), track,
+    items: order.items.map((itemId, i) => ({ name: (order.names && order.names[i]) || "Model " + (i + 1), picture: origin + "/api/items/" + itemId + "/preview.jpg",
+      size: p.items && p.items[i] && p.items[i].size ? p.items[i].size.name + " (" + p.items[i].size.dims + ")" : "" })),
+    delivery: { name: p.shipping ? deliveryName(p.shipping.label) : "Delivery", time: (p.shipping && p.shipping.note) || "" }, address: orderAddress(order).lines };
+}
+async function markPosted(env, origin, id, body, who) {
+  if (!/^[0-9a-f-]{36}$/.test(String(id))) return fail(400, "That isn't an order number.");
+  const order = await readJSON(env, orderKey(id));
+  if (!order || order.status !== "emailed") return fail(404, "There's no paid order like that.");
+  if (order.posted) return fail(409, "That order is already marked as posted.");
+  if (order.step === "cancelled") return fail(409, "That order is cancelled: change its step first if it's going out after all.");
+  const track = tracking(body);
+  if (track.error) return fail(400, track.error);
+  const email = String((order.customer && order.customer.email) || "").trim(), set = emailSetting(await loadSettings(env, siteOf(origin)), "orderPosted");
+  let emailed = false;
+  if (body.email !== false && set.on && EMAIL.test(email.toLowerCase()) && env.RESEND_API_KEY) {
+    const m = postedEmail(postedDetails(order, origin, track));
+    const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [email], ...copies(set, false),
+      ...(env.ORDER_EMAIL_TO ? { reply_to: env.ORDER_EMAIL_TO } : {}), subject: m.subject, html: m.html, text: m.text });
+    if (!r.ok) return fail(502, "The email to the customer couldn't be sent, so the order isn't marked as posted yet. Please try again.");
+    emailed = true;
+  }
+  order.posted = { at: new Date().toISOString(), by: String(who || "").trim().toLowerCase(), carrier: track.carrier, name: track.name, number: track.number, link: track.link, emailed };
+  order.step = "posted"; order.stepAt = order.posted.at;
+  order.sheetUpdate = await updateOrderSheet(env, order.number || id.slice(0, 8), sheetFields(order));
+  await writeJSON(env, orderKey(id), order);
+  return json({ order: orderRow(order, origin) });
+}
+
+async function setStep(env, origin, id, body, who) {
+  if (!/^[0-9a-f-]{36}$/.test(String(id))) return fail(400, "That isn't an order number.");
+  const step = String((body && body.step) || "");
+  if (!STEPS.some((x) => x[0] === step)) return fail(400, "There's no step called that.");
+  if (step === "posted") return fail(400, "Use Mark as posted: it records how it went and can email the customer.");
+  const order = await readJSON(env, orderKey(id));
+  if (!order || order.status !== "emailed") return fail(404, "There's no paid order like that.");
+  if (order.posted) return fail(409, "That order has been posted, so its step can't change.");
+  order.step = step; order.stepAt = new Date().toISOString(); order.stepBy = String(who || "").trim().toLowerCase();
+  order.sheetUpdate = await updateOrderSheet(env, order.number || id.slice(0, 8), sheetFields(order));
+  await writeJSON(env, orderKey(id), order);
+  return json({ order: orderRow(order, origin) });
+}
+
 async function adminView(env, site) {
   const other = site === "Live" ? "Preview" : "Live";
   const mine = await loadSettings(env, site), theirs = await loadSettings(env, other);
@@ -1024,6 +1187,15 @@ async function adminRoute(request, env, parts, m) {
       files.push({ n: i + 1, name: short + "-" + (i + 1), url: origin + "/api/items/" + itemId + "/model?key=" + await modelKey(env, itemId) });
     }
     return json({ order: short, files });
+  }
+  if (parts[1] === "orders" && parts.length === 2 && m === "GET") return json({ orders: await paidOrders(env, new URL(request.url).origin), carriers: CARRIERS, steps: STEPS });
+  if (parts[1] === "orders" && parts.length === 4 && parts[3] === "step" && m === "POST") {
+    let body; try { body = await request.json(); } catch (e) { body = {}; }
+    return setStep(env, new URL(request.url).origin, parts[2], body || {}, who.email);
+  }
+  if (parts[1] === "orders" && parts.length === 4 && parts[3] === "posted" && m === "POST") {
+    let body; try { body = await request.json(); } catch (e) { body = {}; }
+    return markPosted(env, new URL(request.url).origin, parts[2], body || {}, who.email);
   }
   if (parts[1] === "test-email" && parts.length === 2 && m === "POST") {
     let body; try { body = await request.json(); } catch (e) { body = {}; }

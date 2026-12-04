@@ -272,6 +272,50 @@ aside .lbl:first-of-type{margin-top:4px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
 .tabs .n{font-size:11px;font-weight:500;background:#EFEDE8;border-radius:9px;padding:1px 7px;color:var(--muted)}
 .tabs .n.ch{background:#F2B705;color:var(--ink)}.tabs .n.bad{background:var(--bad);color:#fff}
+.tabs .n.todo{background:#FFE6DC;color:#B23C17;font-weight:700}
+/* (4 Dec) Orders: search and filters across the top, then one card per order in columns: pictures,
+   number and date with the stars under it, customer and delivery, price and models, step, action. Every
+   dropdown (and Mark as posted) is the same rounded square with the same grey arrow. */
+.of{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 1fr;gap:10px;margin:6px 0 12px}
+.of input,.of select,.ostep,.ord-x select{border:1px solid var(--line);border-radius:10px;padding:0 34px 0 12px;font:inherit;font-size:14px;color:var(--ink);width:100%;box-sizing:border-box;height:40px;
+  -webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235B6470'/%3E%3C/svg%3E") right 14px center/10px 6px no-repeat}
+.of input{background-image:none;padding-right:12px}
+.ord-f{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}.ord-f .p{padding:6px 12px;border-radius:999px;border:1px solid var(--line);font:inherit;font-weight:600;font-size:13px;background:#fff;cursor:pointer}
+.ord-f .p.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ord{border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden}
+.ord-h{display:grid;grid-template-columns:78px minmax(0,1fr) 84px var(--stw,120px) 156px;gap:16px;align-items:center;padding:12px 14px}
+.ord-pics{position:relative;width:70px;height:70px}.ord-pics img{position:absolute;border-radius:10px;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.12);box-sizing:border-box;background:#E9E4DA}
+.ord-l1,.ord-l2{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:baseline}
+.ord-l1 b{font-size:15px}.ord-l1 .who{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ord-l2{color:var(--muted);font-size:13px;margin-top:3px;align-items:start}.ord-l2 .nb{white-space:nowrap}
+.ostars{display:block;margin-top:4px;color:#E4572E;letter-spacing:2px;font-size:15px;line-height:1}.ostars i{color:#DDD7CC;font-style:normal}
+.ord-pm{text-align:right}.ord-pm .pr{font-weight:700;font-size:14.5px}.ord-pm .mo{color:var(--muted);font-size:13px;margin-top:3px}
+.ostep{font-weight:700;font-size:13px;height:38px;cursor:pointer}
+.ostep.toprint{background-color:#FFE6DC;color:#B23C17;border-color:#F6C9B8}.ostep.printing{background-color:#FFF4D6;color:#8A5A00;border-color:#F2DC9A}
+.ostep.printed{background-color:#F1ECFA;color:#5B3B9A;border-color:#D9CCF0}.ostep.packed{background-color:#E6F0FA;color:#1F5E8C;border-color:#C4D8EE}
+.ostep.posted{background-color:#E3F2E7;color:#1E6B34;border-color:#BFE0C8;cursor:default;opacity:1}.ostep.cancelled{background-color:#EFEDE8;color:#5B6470;border-color:#DDD7CC}
+.ord-act .btn{width:100%;justify-content:center;height:38px;box-sizing:border-box}
+.ord-act .btn.dd{padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235B6470'/%3E%3C/svg%3E") right 14px center/10px 6px no-repeat}
+.ord.cancelled{opacity:.6}
+.ord-act a.btn{text-decoration:none;color:var(--ink)}
+/* the Orders tab has nothing to list down the left and no settings checks: it uses the whole width */
+main.full{grid-template-columns:minmax(0,1100px);justify-content:center}main.full > nav,main.full > aside{display:none}
+.ord-x{border-top:1px solid var(--line);background:var(--soft);padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.ord-x label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ord-x input[type=text]{border:1px solid var(--line);border-radius:10px;padding:0 12px;height:40px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+.ord-x .full{grid-column:1/-1}.ord-x .hint{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}.ord-x .oerr{color:var(--bad);font-size:13px;font-weight:600}
+.ord-x .go{background:#E4572E;color:#fff;border:0;border-radius:10px;padding:0 18px;height:40px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}.ord-x .go:disabled{opacity:.6;cursor:default}
+.ord-x .orow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ord-x label.otick{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13.5px;flex:1 1 260px;min-width:0}
+.ord-x .otick input{flex:none;margin:0;width:16px;height:16px}
+@media (max-width:720px){
+  /* a phone: pictures, the details and the price across the top; the step and the button share a row beneath */
+  .ord-h{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}
+  .ord-pics{flex:none}.ord-main{flex:1 1 calc(100% - 70px - 84px - 24px);min-width:0}.ord-pm{flex:none;width:84px}
+  .ord-stepc,.ord-act{flex:1 1 calc(50% - 6px);min-width:0}.ord-stepc .ostep{width:100%}
+  .ord-l1,.ord-l2{grid-template-columns:minmax(0,1fr);gap:2px}.ord-l2 .how{margin-top:4px}.ord-act .btn{white-space:nowrap}
+  .ord-l1 .who{white-space:normal}.ord-act .btn.dd{padding-left:10px;padding-right:28px;background-position:right 10px center}main.full{padding:14px 10px}main.full #orders{padding:16px 12px}.ord-h{padding:12px}
+  .of{grid-template-columns:1fr 1fr}.of input{grid-column:1/-1}.ord-x{grid-template-columns:1fr}}
 body.live .tabs{background:#fff}
 nav, aside{top:calc(var(--hh,63px) + 70px)}
 section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
@@ -283,8 +327,8 @@ section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
 .mail .to.c{background:#E6F0FA;color:#1F5E8C}
 /* (2 Dec) the emails in two groups, each led by a bigger pill in its colour */
 .mgrp{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:22px 0 4px}
-.mgrp .pill{display:inline-block;font-size:14px;font-weight:700;padding:5px 14px;border-radius:999px;background:#EFEDE8;color:#3A424C}
-.mgrp.c .pill{background:#E6F0FA;color:#1F5E8C}
+.mgrp .gpill{display:inline-block;font-size:14px;font-weight:700;padding:5px 14px;border-radius:999px;background:#EFEDE8;color:#3A424C}
+.mgrp.c .gpill{background:#E6F0FA;color:#1F5E8C}
 .mgrp .sub{color:var(--muted);font-size:13px}
 .mail .acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .mail .tog{margin-top:3px}
@@ -347,6 +391,7 @@ section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
     <section id="text"></section>
     <section id="faqs"></section>
     <section id="emails"></section>
+    <section id="orders"></section>
     <section id="history"></section>
   </div>
   <aside id="side" aria-label="Checks and preview">
@@ -399,7 +444,7 @@ function take(data) {
   $("gate").hidden = true; $("app").hidden = false;
   if ($("tabs").hidden) buildTabs();
   renderAll();
-  if (!take.done) { take.done = true; fromHash(); }
+  if (!take.done) { take.done = true; fromHash(); if (area !== "orders") loadOrders(); }
 }
 function gate(message, status) {
   $("app").hidden = true; $("tabs").hidden = true; $("gate").hidden = false;
@@ -411,7 +456,7 @@ function gate(message, status) {
    the left. The address keeps the tab (#colours, #shop, #site, #emails); a link to a section (#prices,
    from the checks on the right, say) opens its tab and goes to it. */
 const AREAS = [["colours", "Colours", ["parts", "snow", "filaments", "colourWays", "routeColours", "iconColours", "frameFinishes"]],
-               ["shop", "Shop", ["prices"]], ["site", "Site", ["text", "faqs"]], ["emails", "Emails", ["emails"]], ["history", "History", ["history"]]];
+               ["shop", "Shop", ["prices"]], ["site", "Site", ["text", "faqs"]], ["emails", "Emails", ["emails"]], ["orders", "Orders", ["orders"]], ["history", "History", ["history"]]];
 const NAV_EXTRA = { prices: [["delivery", "Delivery"]] };          // places inside a section worth a link of their own
 let area = "colours";
 const areaOf = (id) => { const sec = document.getElementById(id) && document.getElementById(id).closest("section");
@@ -421,9 +466,12 @@ function showArea(key, scrollTo) {
   const [, , ids] = AREAS.find((a) => a[0] === area);
   for (const [, , list] of AREAS) for (const id of list) $(id).hidden = !ids.includes(id);
   for (const b of $("tabs").querySelectorAll("[role=tab]")) b.setAttribute("aria-selected", String(b.dataset.area === area));
-  $("nav").replaceChildren(...(area === "history" ? [] : [el("small", {}, "On this tab")]), ...(area === "history" ? [] : ids).flatMap((id) => [el("a", { href: "#" + id }, S.SECTION_NAMES[id]),
+  const bare = area === "history" || area === "orders";        // (4 Dec) these two have no sections to list
+  $("nav").replaceChildren(...(bare ? [] : [el("small", {}, "On this tab")]), ...(bare ? [] : ids).flatMap((id) => [el("a", { href: "#" + id }, S.SECTION_NAMES[id]),
     ...(NAV_EXTRA[id] || []).map(([x, name]) => el("a", { href: "#" + x, class: "in" }, name))]));
   historyTimer(area === "history");
+  $("app").classList.toggle("full", area === "orders");
+  if (area === "orders") loadOrders();
   requestAnimationFrame(growAll);
   if (scrollTo && $(scrollTo)) requestAnimationFrame(() => $(scrollTo).scrollIntoView({ block: "start" }));
   else window.scrollTo(0, 0);
@@ -449,7 +497,7 @@ const AREA_NAME = Object.fromEntries(AREAS.map(([k, n]) => [k, n]));
 function findIndex() {
   const out = [], seen = new Set(), add = (o) => { const k = o.title + "|" + o.where + "|" + (o.text || ""); if (!seen.has(k) && o.el) { seen.add(k); out.push(o); } };
   for (const [ak, an, ids] of AREAS) for (const id of ids) {
-    const sec = $(id); if (!sec || id === "history") continue;
+    const sec = $(id); if (!sec || id === "history" || id === "orders") continue;
     const h2 = sec.querySelector(".hd h2"), sub = sec.querySelector("p.sub"), sname = h2 ? h2.textContent.trim() : S.SECTION_NAMES[id];
     if (h2) add({ title: sname, where: an, text: sub ? sub.textContent.trim() : "", el: sec.querySelector(".hd") || sec, rank: 0 });
     for (const h of sec.querySelectorAll(".group > h3, .tpage")) add({ title: h.textContent.trim().replace(/^./, (c) => c.toUpperCase()), where: an + " › " + sname, text: "", el: h.closest(".group") || h, rank: 1 });
@@ -534,11 +582,148 @@ function markTabs(wrong) {
   for (const b of $("tabs").querySelectorAll("[role=tab]")) {
     const ids = AREAS.find((a) => a[0] === b.dataset.area)[2], n = b.querySelector(".n");
     if (b.dataset.area === "history") { n.hidden = true; continue; }
+    if (b.dataset.area === "orders") { markOrdersTab(); continue; }
     const bad = wrong.filter((x) => ids.includes(x.section)).length, ch = ids.filter((k) => JSON.stringify(work[k]) !== JSON.stringify(saved[k])).length;
     n.className = "n" + (bad ? " bad" : ch ? " ch" : "");
     n.textContent = bad ? bad + " to fix" : ch ? ch + (ch === 1 ? " change" : " changes") : "";
     n.hidden = !bad && !ch;                      // (26 Nov) no count of sections: only something to fix, or unsaved changes
   }
+}
+
+/* ---- (4 Dec) Orders: the paid ones, newest first, and marking one posted, which emails the customer
+   (unless you untick that, or the email is switched off on the Emails tab). The new order email's
+   "Mark as posted" button opens this tab at that order (?order=<id>#orders). The tab's badge counts
+   the orders still to post. */
+const ords = { list: [], carriers: {}, steps: [], loaded: false, err: "", filter: "notposted", q: "", fb: "any", sort: "new",
+  open: new URLSearchParams(location.search).get("order"), scrolled: false, form: {}, busy: false, last: "royalmail" };
+async function loadOrders() {
+  try {
+    const d = await send("GET", "/api/admin/orders");
+    ords.list = d.orders || []; ords.carriers = d.carriers || {}; ords.steps = d.steps || []; ords.loaded = true; ords.err = "";
+    const want = ords.open && ords.list.find((o) => o.id === ords.open);
+    if (want && !ords.scrolled) ords.filter = want.step === "posted" ? "posted" : want.step === "cancelled" ? "cancelled" : "notposted";
+  } catch (e) { ords.err = e.message; }
+  renderOrders(); markOrdersTab();
+}
+const toPost = (o) => o.step !== "posted" && o.step !== "cancelled";
+function markOrdersTab() {
+  const b = $("tabs").querySelector("[data-area=orders]"); if (!b) return;
+  const n = b.querySelector(".n"), k = ords.list.filter(toPost).length;
+  n.className = "n todo"; n.textContent = k ? k + " to post" : ""; n.hidden = !k;
+}
+const ordDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/London" });
+const FB_CHOICES = [["any", "Any feedback"], ["5", "★★★★★ 5 stars"], ["4", "★★★★ 4 stars"], ["low", "★★★ 3 stars or fewer"], ["asked", "Asked, no reply yet"], ["notasked", "Not asked yet"]];
+function fbMatch(o) {
+  const f = o.feedback, r = f && f.rating;
+  return ords.fb === "any" || (ords.fb === "5" && r === 5) || (ords.fb === "4" && r === 4) || (ords.fb === "low" && r && r <= 3)
+    || (ords.fb === "asked" && f && f.asked && !r) || (ords.fb === "notasked" && !f);
+}
+function renderOrders() {
+  const sec = $("orders"); if (!sec) return;
+  const q = ords.q.trim().toLowerCase().replace(/\s+/g, " ");
+  const found = ords.list.filter((o) => (!q || (o.name || "").toLowerCase().includes(q) || o.number.toLowerCase().includes(q)) && fbMatch(o));
+  const steps = ords.steps.length ? ords.steps : [["toprint", "To print"], ["printing", "Printing"], ["printed", "Printed"], ["packed", "Packed"], ["posted", "Posted"], ["cancelled", "Cancelled"]];
+  const chips = [["notposted", "Not posted", (o) => toPost(o)], ...steps.map(([k, name]) => [k, name, (o) => o.step === k]), ["all", "All", () => true]];
+  const chip = chips.find((c) => c[0] === ords.filter) || chips[0];
+  const shown = found.filter(chip[2]).sort((a, b) => (ords.sort === "old" ? 1 : -1) * String(a.paid).localeCompare(String(b.paid)));
+  // keep what's typed in the search box when the list redraws
+  const had = document.activeElement && document.activeElement.id === "ordQ", caret = had ? document.activeElement.selectionStart : 0;
+  const search = el("input", { id: "ordQ", type: "search", placeholder: "Search by customer name or order number", value: ords.q, autocomplete: "off",
+    oninput: (e) => { ords.q = e.target.value; renderOrders(); } });
+  const fbSel = el("select", { id: "ordFb", onchange: (e) => { ords.fb = e.target.value; renderOrders(); } }, FB_CHOICES.map(([k, t]) => el("option", { value: k }, t))); fbSel.value = ords.fb;
+  const sortSel = el("select", { id: "ordSort", onchange: (e) => { ords.sort = e.target.value; renderOrders(); } }, el("option", { value: "new" }, "Newest first"), el("option", { value: "old" }, "Oldest first")); sortSel.value = ords.sort;
+  sec.replaceChildren(el("div", { class: "hd" }, el("h2", {}, "Orders")),
+    el("p", { class: "sub" }, "Paid orders, newest first. Change an order's step as you go: the Google sheet follows. Marking it posted emails the customer."),
+    el("div", { class: "of" }, search, fbSel, sortSel),
+    el("div", { class: "ord-f" }, chips.map(([k, t, f]) => el("button", { class: "p" + (chip[0] === k ? " on" : ""), "data-filter": k, onclick: () => { ords.filter = k; renderOrders(); } }, t + " (" + found.filter(f).length + ")"))),
+    ...(ords.err ? [el("p", { class: "sub ord-err" }, "Couldn't load the orders: " + ords.err)]
+      : !ords.loaded ? [el("p", { class: "sub" }, "Loading…")]
+      : shown.length ? shown.map(orderCard)
+      : [el("p", { class: "sub ord-none" }, q || ords.fb !== "any" ? "No orders match that." : chip[0] === "notposted" ? "Nothing to post: you're all caught up." : "No orders here yet.")]));
+  if (had) { const box = $("ordQ"); box.focus(); box.setSelectionRange(caret, caret); }
+  // the step column is as wide as its longest step, with room for the arrow
+  const probe = sec.querySelector(".ostep");
+  if (probe) { const c = document.createElement("canvas").getContext("2d"), cs = getComputedStyle(probe); c.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    sec.style.setProperty("--stw", Math.ceil(Math.max(...steps.map((x) => c.measureText(x[1]).width)) + 12 + 34 + 2) + "px"); }
+  if (ords.open && !ords.scrolled && ords.loaded) {
+    const c = [...sec.querySelectorAll(".ord")].find((x) => x.dataset.order === ords.open);
+    if (c) { ords.scrolled = true; requestAnimationFrame(() => c.scrollIntoView({ block: "center" })); }
+  }
+}
+function picPile(pics) {
+  const n = Math.min(pics.length, 3), size = n > 1 ? 70 - 8 * (n - 1) : 62;
+  // the first model in front, the others behind it, peeking out at the top left
+  return el("div", { class: "ord-pics" }, pics.slice(0, n).map((src, i) => i).reverse().map((i) => {
+    const off = n > 1 ? 8 * (n - 1 - i) : 4;
+    return el("img", { src: pics[i], alt: "", loading: "lazy", style: `width:${size}px;height:${size}px;left:${off}px;top:${off}px;z-index:${n - i}` });
+  }));
+}
+function stars(o) {
+  const r = (o.feedback && o.feedback.rating) || 0;
+  const title = r ? r + (r === 1 ? " star" : " stars") + (o.feedback.at ? ", " + ordDay(o.feedback.at) : "") : o.feedback && o.feedback.asked ? "Asked " + ordDay(o.feedback.asked) + ", no reply yet" : "Not asked yet";
+  return el("span", { class: "ostars", title, "data-rating": r }, "★".repeat(r), el("i", {}, "★".repeat(5 - r)));
+}
+async function changeStep(o, sel) {
+  const was = o.step; sel.disabled = true;
+  try { const d = await send("POST", "/api/admin/orders/" + o.id + "/step", { step: sel.value });
+    ords.list = ords.list.map((x) => x.id === o.id ? d.order : x); toast(o.number + ": " + sel.options[sel.selectedIndex].text); }
+  catch (e) { sel.value = was; toast(e.message); }
+  renderOrders(); markOrdersTab();
+}
+function orderCard(o) {
+  const isOpen = ords.open === o.id && toPost(o), posted = o.step === "posted";
+  const steps = ords.steps.length ? ords.steps : [["toprint", "To print"], ["printing", "Printing"], ["printed", "Printed"], ["packed", "Packed"], ["posted", "Posted"], ["cancelled", "Cancelled"]];
+  // Posted is only reached through Mark as posted, so it's offered only once an order is posted
+  const sel = el("select", { class: "ostep " + o.step, "data-k": "step", disabled: posted, "aria-label": "Step for " + o.number, onchange: (e) => changeStep(o, e.target) },
+    steps.filter(([k]) => k !== "posted" || posted).map(([k, name]) => el("option", { value: k }, name)));
+  sel.value = o.step;
+  const nb = (t) => el("span", { class: "nb" }, t);
+  const second = posted
+    ? ["Posted " + ordDay(o.posted.at) + " with " + o.posted.name + (o.posted.number ? ", " : ""), ...(o.posted.number ? [nb(o.posted.number)] : [])]
+    : [o.delivery || "", ...(o.time ? [" ", nb("(" + o.time + ")")] : [])];
+  const act = posted ? (o.posted.link ? el("a", { class: "btn", href: o.posted.link, target: "_blank", rel: "noopener" }, "Track") : el("span"))
+    : o.step === "cancelled" ? el("span")
+    : el("button", { class: "btn dd", "data-act": "open", "aria-expanded": String(isOpen), onclick: () => { ords.open = isOpen ? null : o.id; renderOrders(); } }, "Mark as posted");
+  return el("div", { class: "ord " + o.step, "data-order": o.id },
+    el("div", { class: "ord-h" }, picPile(o.pictures),
+      el("div", { class: "ord-main" },
+        el("div", { class: "ord-l1" }, el("b", {}, o.number), el("span", { class: "who" }, [o.name, o.town].filter(Boolean).join(", "))),
+        el("div", { class: "ord-l2" }, el("span", { class: "when" }, ordDay(o.paid), stars(o)), el("span", { class: "how" }, second))),
+      el("div", { class: "ord-pm" }, el("div", { class: "pr" }, o.total), el("div", { class: "mo" }, o.models + (o.models === 1 ? " model" : " models"))),
+      el("div", { class: "ord-stepc" }, sel), el("div", { class: "ord-act" }, act)),
+    ...(isOpen ? [postPanel(o)] : []));
+}
+function trackLink(f) {
+  const c = ords.carriers[f.carrier], num = f.tracking.replace(/\s+/g, "").toUpperCase();
+  return f.carrier === "other" ? f.link.trim() : c && num ? c[1] + encodeURIComponent(num) : "";
+}
+function postPanel(o) {
+  const f = ords.form[o.id] || (ords.form[o.id] = { carrier: ords.last, tracking: "", other: "", link: "", email: true, err: "" });
+  const emailOn = !(work && work.emails && work.emails.orderPosted && work.emails.orderPosted.on === false);
+  const redo = () => { const x = $("orders").querySelector('.ord[data-order="' + o.id + '"] .ord-x'); if (x) x.replaceWith(postPanel(o)); };
+  const sel = el("select", { "data-k": "carrier", onchange: (e) => { f.carrier = e.target.value; redo(); } },
+    Object.entries(ords.carriers).map(([k, [name]]) => el("option", { value: k }, k === "other" ? "Other (paste a tracking link)" : name)));
+  sel.value = f.carrier;
+  const input = (k, label, ph) => el("label", {}, label, el("input", { type: "text", "data-k": k, value: f[k], placeholder: ph || "", autocomplete: "off",
+    oninput: (e) => { f[k] = e.target.value; const h = $("orders").querySelector('.ord[data-order="' + o.id + '"] .ord-x .hint'); if (h) h.textContent = hint(); } }));
+  const hint = () => { const l = trackLink(f); return l ? "The customer's tracking link: " + l.replace(/^https:\/\/(www\.)?/, "") : f.carrier === "other" ? "Paste the courier's tracking link, if there is one." : "Add the tracking number and the customer gets a link to follow it."; };
+  const tick = el("input", { type: "checkbox", "data-k": "email", checked: f.email && emailOn && o.canEmail, disabled: !emailOn || !o.canEmail, onchange: (e) => { f.email = e.target.checked; } });
+  const go = el("button", { class: "go", disabled: ords.busy, onclick: async () => {
+    ords.busy = true; f.err = ""; go.disabled = true;
+    try {
+      const d = await send("POST", "/api/admin/orders/" + o.id + "/posted", { carrier: f.carrier, tracking: f.tracking, other: f.other, link: f.link, email: tick.checked });
+      ords.last = f.carrier; delete ords.form[o.id]; ords.open = null;
+      ords.list = ords.list.map((x) => x.id === o.id ? d.order : x);
+      toast(d.order.posted.emailed ? o.number + " posted: " + (o.first || "the customer") + " has been emailed" : o.number + " marked as posted");
+    } catch (e) { f.err = e.message; }
+    ords.busy = false; renderOrders(); markOrdersTab();
+  } }, "Mark as posted");
+  return el("div", { class: "ord-x" }, el("label", {}, "Carrier", sel),
+    f.carrier === "other" ? input("other", "Courier's name", "e.g. Yodel") : input("tracking", "Tracking number (optional)", "e.g. AB123456789GB"),
+    ...(f.carrier === "other" ? [input("tracking", "Tracking number (optional)"), input("link", "Tracking link (optional)", "https://")] : []),
+    el("div", { class: "full hint" }, hint()),
+    ...(f.err ? [el("div", { class: "full oerr" }, f.err)] : []),
+    el("div", { class: "full orow" }, el("label", { class: "otick" }, tick, !emailOn ? "The \u201cOrder on its way\u201d email is switched off on the Emails tab" : !o.canEmail ? "There's no email address for this customer" : "Email " + (o.first || "the customer") + " that it's on its way"), go));
 }
 
 /* ---- the history: every save and copy on either site, newest first, with what changed. It keeps
@@ -1043,14 +1228,14 @@ function renderFaqs() {
 }
 
 /* ---- the emails: on or off, who gets a copy, and a test to your own inbox ---- */
-const TESTABLE = ["orderConfirmation", "contactMessage", "contactReply", "welcome", "signupNote"];
+const TESTABLE = ["orderConfirmation", "orderPosted", "contactMessage", "contactReply", "welcome", "signupNote"];
 function renderEmails() {
   const sec = $("emails");
   sec.replaceChildren(...head("emails", "Emails", "What the site sends. Switch one off and it isn't sent. Copies go to up to " + S.MAX_COPIES + " more addresses: in cc on the emails to you, in bcc on the ones to customers, so they never see who else got it. Where the emails to you go, and who they're from, stays in Cloudflare's settings. The look and wording of the newsletter emails are edited in Resend, under Templates."));
   // (2 Dec) the customers' emails first, then yours, each group under its own pill
   const groups = [["customer", "Emails to customers", "Orange band. Copies go in bcc, so customers never see who else got them."], ["you", "Emails to you", "Navy band. Copies go in cc."]];
   for (const [who, title, sub] of groups) {
-  sec.append(el("div", { class: "mgrp" + (who === "customer" ? " c" : ""), "data-group": who }, el("span", { class: "pill" }, title), el("span", { class: "sub" }, sub)));
+  sec.append(el("div", { class: "mgrp" + (who === "customer" ? " c" : ""), "data-group": who }, el("span", { class: "gpill" }, title), el("span", { class: "sub" }, sub)));
   for (const [key, name, to, when, always] of S.EMAILS.filter((x) => x[2] === who)) {
     const e = work.emails[key] || (work.emails[key] = { on: true, copy: [] });
     const row = el("div", { class: "mail" + (e.on ? "" : " off"), "data-email": key });
