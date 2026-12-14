@@ -1688,8 +1688,8 @@ body.mode-view #mapTools{display:none !important}     /* on the model they'd onl
       </select>
       <label class="field" for="tpSizeNum">Font size</label>
       <div class="slider-row">
-        <input type="range" id="tpSize" min="14" max="22" step="1" value="17" aria-label="Font size (slider)">
-        <span class="numbox"><input type="number" id="tpSizeNum" min="14" max="22" step="1" value="17" inputmode="decimal"><span>pt</span></span>
+        <input type="range" id="tpSize" min="15" max="22" step="1" value="17" aria-label="Font size (slider)">
+        <span class="numbox"><input type="number" id="tpSizeNum" min="15" max="22" step="1" value="17" inputmode="decimal"><span>pt</span></span>
       </div>
     </div>
     <div id="hud" hidden>
@@ -5390,6 +5390,9 @@ let frameTextSeq = 0, selTextId = null;
 /* Lettering is shaped, standing 1 mm proud of the frame. There is no flat option and no choice
    of depth, so a piece of text carries neither. */
 const TEXT_DEPTH_MM = 1;
+/* (14 Dec, from the Hörnli ridge test plate: column 3, row 1) each letter stands on a foot 0.2 mm wider
+   all round and 0.4 mm tall, so the strokes are held at their base and don't chip off. */
+const TEXT_FOOT = { grow: 0.2, h: 0.4 };
 const textStyle = { text: "", side: 0, font: "montserrat", pt: 17, align: "center" };
 const sideCount = () => (modelOutline === "hex" ? 6 : 4);
 const textsOnSide = (i) => frameTexts.filter((x) => x.side === i && x.text);
@@ -5412,7 +5415,12 @@ function fitTextUnits(text, lenU, hU, fontKey, inset) {
 
 /* How long each side is and how far in the lettering must stay, in millimetres. The same figures
    the frame is built from, so what the typing is checked against is what will be drawn. */
-const MIN_PT = 14;
+const MIN_PT = 15;
+/* The largest lettering: 22 pt on the 10 mm frames; the Misogi's 15 mm frame takes up to 33 pt. */
+const maxPt = () => (isMisogi() ? 33 : 22);
+function syncPtRange() {
+  for (const id of ["tpSize", "tpSizeNum"]) { const el = $(id); if (el) { el.min = MIN_PT; el.max = maxPt(); } }
+}
 function sideMetrics(i) {
   const t = frameVals.t, W = frameVals.modelMM;
   if (modelOutline === "hex") {
@@ -6139,12 +6147,13 @@ $("useHeightColour").addEventListener("change", () => {
 /* slider + number box pairs (same behaviour as Area and Shape) */
 function bindPair(rangeId, boxId, min, max, onValue) {
   const R = $(rangeId), B = $(boxId);
-  const set = (v) => { v = Math.round(clamp(v, min, max) * 100) / 100; R.value = v; B.value = String(v); return v; };
+  const lo = () => (typeof min === "function" ? min() : min), hi = () => (typeof max === "function" ? max() : max);
+  const set = (v) => { v = Math.round(clamp(v, lo(), hi()) * 100) / 100; R.value = v; B.value = String(v); return v; };
   R.addEventListener("input", () => onValue(set(+R.value)));
   const fromBox = () => {
     const v = parseFloat(B.value);
     if (!isFinite(v)) { B.value = R.value; return; }
-    if (v < min || v > max) toast("Please enter a value between " + min + " and " + max + ".");
+    if (v < lo() || v > hi()) toast("Please enter a value between " + lo() + " and " + hi() + ".");
     onValue(set(v));
   };
   B.addEventListener("change", fromBox);
@@ -6353,6 +6362,7 @@ function syncTextPopup() {
   $("tpUpright").setAttribute("aria-checked", String(!ft.flip));
   $("tpFlipped").setAttribute("aria-checked", String(!!ft.flip));
   $("tpFont").value = ft.font;
+  syncPtRange();
   setPairUI("tpSize", "tpSizeNum", ft.pt);
   updateTextCount();
 }
@@ -6463,7 +6473,7 @@ function initTextPopup() {
   $("tpFlipped").addEventListener("click", () => patchText(popTextId, { flip: true }));
   for (const [a, b] of [["tpUpright", "tpFlipped"], ["tpFlipped", "tpUpright"]])   // arrow keys move between the two, as in any radio group
     $(a).addEventListener("keydown", (e) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); $(b).click(); $(b).focus(); } });
-  bindPair("tpSize", "tpSizeNum", MIN_PT, MAX_PT, (v) => { if (popTextId != null) tryPatch({ pt: v }); });
+  bindPair("tpSize", "tpSizeNum", () => MIN_PT, maxPt, (v) => { if (popTextId != null) tryPatch({ pt: v }); });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("textPop").hidden) { e.preventDefault(); closeTextPopup(); }
   });
@@ -6494,12 +6504,12 @@ function restoreFrameTexts(F) {
       side = free;
     }
     frameTexts.push(Object.assign({ id: ++frameTextSeq, text: String(text).slice(0, 40), side,
-                                    font: font(F.font), pt: clamp(pt, MIN_PT, MAX_PT), align }, o || {}));
+                                    font: font(F.font), pt: clamp(pt, MIN_PT, 33), align }, o || {}));
   };
   if (Array.isArray(F.texts)) {
     for (const x of F.texts) {
       add(x.text, clamp(+x.side || 0, 0, 5), {
-        font: font(x.font), pt: clamp(Math.round(+x.pt) || pt, MIN_PT, MAX_PT),
+        font: font(x.font), pt: clamp(Math.round(+x.pt) || pt, MIN_PT, 33),
         align: ["left", "center", "right"].includes(x.align) ? x.align : align,
         flip: x.flip === true,
         });
@@ -6558,6 +6568,8 @@ $("frameColour").addEventListener("change", queueFrame);
 function setModelSize(mm) {
   frameVals.modelMM = mm;
   frameVals.t = frameThicknessFor(mm);               // the Misogi's frame is half as thick again, to take its joins
+  for (const ft of frameTexts) ft.pt = clamp(ft.pt, MIN_PT, maxPt());   // a smaller print takes smaller lettering
+  syncPtRange();
   $("frameT").value = $("frameTNum").value = String(frameVals.t);
   if (exagOff()) setExag(exagWanted);   // a new print size moves the height limits
   setTimeout(updateRelief, 0);
@@ -6580,7 +6592,6 @@ let sizeTimer = null;
 document.querySelectorAll("#sizeSeg button").forEach((b) => b.addEventListener("click", () => setModelSize(+b.dataset.mm)));
 
 const PT_MM = 25.4 / 72;                            // points to millimetres, as in any typesetting
-const MAX_PT = 22;                                  // the largest lettering the frame is asked to carry
 
 /* ---------- trees ---------- */
 let treeTimer = null;
@@ -9115,7 +9126,7 @@ function stlSide(O, R, I, L, t, Ht, pieces) {
 /* White-on-black copy of one piece of text, laid out exactly like the on-screen frame. Drawn at
    about sixty pixels to the millimetre where the frame is short enough to allow it: spread thinly
    the glyphs come out only a few dozen pixels tall, and the engraving follows the pixels. */
-function textMask(text, lenMM, hMM, fontMM, fontKey, align, inset, flip) {
+function textMask(text, lenMM, hMM, fontMM, fontKey, align, inset, flip, growMM) {
   if (!text) return null;
   const W = Math.round(clamp(lenMM * 60, 1024, 8192));
   const H = Math.round(clamp(W * hMM / lenMM, 24, 2048));
@@ -9125,7 +9136,12 @@ function textMask(text, lenMM, hMM, fontMM, fontKey, align, inset, flip) {
   g.font = fontCSS(fontKey, fontMM * (W / lenMM)); g.textAlign = align; g.textBaseline = "alphabetic"; g.fillStyle = "#fff";
   const ax = textAnchorX(align, W, (inset || 0) * (W / lenMM));
   if (flip) turnRound(g, text, align, ax, H / 2);
-  g.fillText(text, ax, capsCentred(g, H / 2));
+  const by = capsCentred(g, H / 2);
+  g.fillText(text, ax, by);
+  if (growMM) {                                       // the letters grown all round, for their foot
+    g.strokeStyle = "#fff"; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 2 * growMM * (W / lenMM);
+    g.strokeText(text, ax, by);
+  }
   const d = g.getImageData(0, 0, W, H).data;
   return (u, v) => {                                  // bilinear: soft letter walls rather than stair-steps
     const x = u * (W - 1), y = (1 - v) * (H - 1), x0 = Math.floor(x), y0 = Math.floor(y);
@@ -9265,8 +9281,10 @@ function stlTextPieces(sideIndex, lenMM, inset) {
     // where along the side this one lies, so the fine grid goes there and nowhere else
     const box = textBox({ text: ft.text, font: ft.font, align: ft.align, fontU: fontMM }, lenMM, t, inset);
     const mid = box.ox + lenMM / 2;
-    out.push({ mask, depth: TEXT_DEPTH_MM,         // proud of the frame, as on screen
-               span: [Math.max(0, mid - box.bw / 2), Math.min(lenMM, mid + box.bw / 2)] });
+    const span = [Math.max(0, mid - box.bw / 2 - TEXT_FOOT.grow), Math.min(lenMM, mid + box.bw / 2 + TEXT_FOOT.grow)];
+    out.push({ mask, depth: TEXT_DEPTH_MM, span });  // proud of the frame, as on screen
+    const foot = textMask(ft.text, lenMM, t, fontMM, ft.font, ft.align, inset, !!ft.flip, TEXT_FOOT.grow);
+    if (foot) out.push({ mask: foot, depth: TEXT_FOOT.h, span });   // the foot each letter stands on
   }
   return out;
 }
@@ -9798,7 +9816,7 @@ function frameTextBlocks(S, W, t, Ht) {
 function textCap(O, R, I, L, t, Ht, pieces) {
   const spans = pieces.map((p) => p.span).filter(Boolean);
   const u0 = Math.max(0.05, Math.min(...spans.map((s) => s[0])) - 0.5), u1 = Math.min(L - 0.05, Math.max(...spans.map((s) => s[1])) + 0.5);
-  const step = 0.15, nu = Math.max(2, Math.ceil((u1 - u0) / step) + 1), nv = Math.max(2, Math.ceil((t - 0.1) / step) + 1);
+  const step = 0.075, nu = Math.max(2, Math.ceil((u1 - u0) / step) + 1), nv = Math.max(2, Math.ceil((t - 0.1) / step) + 1);
   const U = (i) => u0 + (u1 - u0) * i / (nu - 1), V = (j) => 0.05 + (t - 0.1) * j / (nv - 1);
   const Z = (i, j) => {
     let best = 0;
@@ -10350,9 +10368,9 @@ function cutSymbols(S, extras) {
   }
 }
 
-/* ---------- the route as a piece of its own ----------
-   The route prints separately and clicks into a groove in the model: the piece is the route as it
-   shows, plus a keel 2 mm deep below the ground; the groove is a touch wider and deeper, so it seats. */
+/* ---------- the route ----------
+   (14 Dec) The route used to print on its own and click into a groove; it is now printed as part of
+   the model. ROUTE_CLIP stays for the raised icons, which still click into pockets. */
 const ROUTE_CLIP = { depth: 2, clr: 0.15, seat: 0.1 };
 /* The route's footprint, `hw` either side of its centre lines (print millimetres), round at the
    bends; at the ends round too, or square to finish where the route does. */
@@ -10371,24 +10389,24 @@ function routeFoot(S, paths, hw, roundEnds) {
   }
   return polys.length ? S(new manifoldLib.CrossSection(polys, "Positive")) : null;
 }
-/* The route piece and the groove it clicks into. `ground` is the model and its coloured top as they
-   stand; returns the groove to take out of them and the piece (or nulls if there's no route). */
-function routeClip(S, ground, sweeps, z0) {
+/* The route as part of the model: the swept route less the ground it stands on, so it starts at the
+   ground's surface and rises as high as it always has, with nothing cut into the model. */
+function routeRaised(S, ground, sweeps, z0) {
   const paths = sweeps.map((sw) => ({ P: sw.pathMM, closed: sw.closed })), hw = sweeps[0].hwMM;
-  const gFoot = routeFoot(S, paths, hw + ROUTE_CLIP.clr, true), kFoot = routeFoot(S, paths, hw, false);
-  if (!gFoot || !kFoot) return { groove: null, piece: null };
-  const under = (foot) => unionOf(S, ground.map((g) => S(g.intersect(prismOf(S, foot, z0 - 1, z0 + 1e4)))));
-  // the top d mm of the ground over a footprint, straight down: the ground there, less itself lowered by d
-  // (taken over a footprint a touch wider, so no wall of the one lies on a wall of the other)
-  const topBand = (narrow, wide, d) => S(narrow.subtract(S(wide.translate([0, 0, -d]))));
-  const A = under(gFoot), Ak = under(kFoot);
-  const groove = topBand(A, under(routeFoot(S, paths, hw + ROUTE_CLIP.clr + 0.05, true)), ROUTE_CLIP.depth + ROUTE_CLIP.seat);
-  const keel = topBand(Ak, under(routeFoot(S, paths, hw + 0.05, true)), ROUTE_CLIP.depth);
-  const solidBits = (m) => m && unionOf(S, m.decompose().map(S).filter((c) => c.volume() > 0.01));
+  const foot = routeFoot(S, paths, hw + 0.05, true);
+  if (!foot) return null;
+  const A = unionOf(S, ground.map((g) => S(g.intersect(prismOf(S, foot, z0 - 1, z0 + 1e4)))));
   let shown = null;
-  try { shown = S(unionOf(S, sweeps.map((sw) => solidOf(S, sw.tris))).subtract(A)); }   // the route as it shows, above the ground
-  catch (e) { shown = S(S(Ak.translate([0, 0, hw])).subtract(Ak)); }            // or a band following the ground, as tall as half its width
-  return { groove, piece: solidBits(unionOf(S, [keel, shown])) };
+  try {
+    /* The route is swept level across its width, so where the ground falls away to one side it would
+       stand a little clear of it. Carried straight down (up to 2.4 mm, inside its own footprint) and
+       then trimmed to the ground, it sits on the ground all the way across, its top where it was. */
+    const sw = unionOf(S, sweeps.map((w) => solidOf(S, w.tris)));
+    const down = unionOf(S, [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4].map((d) => S(sw.translate([0, 0, -d]))));
+    shown = S(S(down.intersect(prismOf(S, routeFoot(S, paths, hw, false), z0 - 1, z0 + 1e4))).subtract(A));
+  } catch (e) { shown = S(S(A.translate([0, 0, hw])).subtract(A)); }   // or a band following the ground, as tall as half its width
+  const bits = shown.decompose().map(S).filter((c) => c.volume() > 0.01);
+  return bits.length ? unionOf(S, bits) : null;
 }
 /* ---------- raised icons as pieces of their own ----------
    Like the route: each raised icon prints separately and clicks into a pocket in the model. An icon is
@@ -10472,8 +10490,8 @@ async function buildPrintFile(opts) {
     let model = modelSolid(S, data, W, z0, baseMM, G.hScale * k, (G.lift || 0) * k, withFrame, t, cells);
     const tops = cells ? topParts(S, data, W, z0, baseMM, G.hScale * k, (G.lift || 0) * k, cells, plan) : [];
     let routePiece = null;
-    if ($("stlRoute").checked && route) {             // the route prints on its own and clicks into a groove
-      say(true, "Cutting the route's groove…", 40); await new Promise((r) => setTimeout(r, 20));
+    if ($("stlRoute").checked && route) {             // the route is part of the model, raised on its ground
+      say(true, "Raising the route…", 40); await new Promise((r) => setTimeout(r, 20));
       const rad = Math.max(0.05, routeStyle.mm * (WORLD / W) / 2), sweeps = [];
       for (const run of routeRuns(data.bounds)) {
         const sw = sweepRoute(run, routeStyle.profile, rad, G.groundY);
@@ -10484,8 +10502,9 @@ async function buildPrintFile(opts) {
         sweeps.push({ tris, closed: sw.closed, hwMM: routeStyle.mm / 2, pathMM: sw.path.map((q) => toSTL(q[0], 0, q[1]).slice(0, 2)) });
       }
       if (sweeps.length) {
-        const { groove, piece } = routeClip(S, [model, ...tops.map((tp) => tp.solid)], sweeps, z0);
-        if (groove) { model = S(model.subtract(groove)); for (const tp of tops) tp.solid = S(tp.solid.subtract(groove)); }
+        /* (14 Dec) The route is printed as part of the model, not as a piece that clicks into a groove:
+           just the route as it shows, standing on the ground at the height it always had. */
+        const piece = routeRaised(S, [model, ...tops.map((tp) => tp.solid)], sweeps, z0);
         routePiece = piece && (modelOutline === "square" ? piece : S(piece.intersect(prismOf(S, outlineCS(S, W), z0 - 1, z0 + 1e4))));
       }
     }
@@ -10539,7 +10558,7 @@ async function buildPrintFile(opts) {
         for (const tp of tops) { const cut = S(tp.solid.intersect(foot.solid)); if (cut.volume() > 0.01) g.bodies.push({ name: tp.name + " tile " + (i + 1), tris: trisOf(cut), colour: tp.colour }); }
         for (const e of extras) { const tr = clipBodyTo(S, e, foot); if (tr.length) g.bodies.push({ name: e.name + " tile " + (i + 1), tris: tr, colour: e.colour }); }
         groups.push(g);
-        if (routePiece) { const rp = S(routePiece.intersect(foot.solid)); if (rp.volume() > 0.05) routeGroups.push({ name: "route tile " + (i + 1), bodies: [{ name: "route tile " + (i + 1), tris: trisOf(rp), colour: routeColour }] }); }
+        if (routePiece) { const rp = S(routePiece.intersect(foot.solid)); if (rp.volume() > 0.05) g.bodies.push({ name: "route tile " + (i + 1), tris: trisOf(rp), colour: routeColour }); }
         for (const ip of iconPieces) {                // an icon across a join is split with the tiles
           const bs = ip.bodies.map((b) => ({ ...b, solid: S(b.solid.intersect(foot.solid)) })).filter((b) => b.solid.volume() > 0.05);
           if (bs.length) routeGroups.push({ name: "icon " + ip.n + " tile " + (i + 1), bodies: bs.map((b) => ({ name: "icon " + ip.n + " " + b.role + " tile " + (i + 1), tris: trisOf(b.solid), colour: b.colour })) });
@@ -10557,7 +10576,7 @@ async function buildPrintFile(opts) {
         if (tr.length) g.bodies.push({ name: e.name, tris: tr, colour: e.colour });
       }
       groups.push(g);
-      if (routePiece) routeGroups.push({ name: "route", bodies: [{ name: "route", tris: trisOf(routePiece), colour: routeColour }] });
+      if (routePiece) g.bodies.push({ name: "route", tris: trisOf(routePiece), colour: routeColour });
       for (const ip of iconPieces) routeGroups.push({ name: "icon " + ip.n, bodies: ip.bodies.map((b) => ({ name: "icon " + ip.n + " " + b.role, tris: trisOf(b.solid), colour: b.colour })) });
     }
     groups.push(...routeGroups);
