@@ -543,6 +543,25 @@ export async function updateOrderSheet(env, number, fields) {
     return "failed: " + (j && j.error ? j.error : "HTTP " + r.status);
   } catch (e) { return "failed: " + e.message; }
 }
+/* (15 Dec) The sheet is brought up to date after the admin page has its answer, so a step change or
+   Mark as posted doesn't wait the several seconds Google takes. It sends the order as it stands when it
+   runs (so a quick second change can't be overtaken by an older one), tries once more if Google doesn't
+   answer, and notes how it went on the order's record. */
+export async function syncSheet(env, id, pause = 3000) {
+  const read = async () => { const o = await readJSON(env, orderKey(id)); return o ? { o, number: o.number || id.slice(0, 8) } : null; };
+  let now = await read(); if (!now) return "no such order";
+  let res = await updateOrderSheet(env, now.number, sheetFields(now.o));
+  if (/^failed/.test(res)) {
+    await new Promise((r) => setTimeout(r, pause));
+    now = await read(); if (!now) return res;
+    res = await updateOrderSheet(env, now.number, sheetFields(now.o));
+    if (!/^failed/.test(res)) res += " (on the second try)";
+  }
+  const o = await readJSON(env, orderKey(id));
+  if (o) { o.sheetUpdate = res; o.sheetUpdateAt = new Date().toISOString(); await writeJSON(env, orderKey(id), o); }
+  return res;
+}
+const later = (wait, job) => { if (wait) { wait(job.catch(() => {})); return null; } return job; };   // no waitUntil (a test): just run it
 export const STEPS = [["toprint", "To print"], ["printing", "Printing"], ["printed", "Printed"], ["packed", "Packed"], ["posted", "Posted"], ["cancelled", "Cancelled"]];
 const stepName = (k) => (STEPS.find((x) => x[0] === k) || STEPS[0])[1];
 export const stepOf = (o) => o.posted ? "posted" : STEPS.some((x) => x[0] === o.step && x[0] !== "posted") ? o.step : "toprint";
@@ -1109,7 +1128,7 @@ function postedDetails(order, origin, track) {
       size: p.items && p.items[i] && p.items[i].size ? p.items[i].size.name + " (" + p.items[i].size.dims + ")" : "" })),
     delivery: { name: p.shipping ? deliveryName(p.shipping.label) : "Delivery", time: (p.shipping && p.shipping.note) || "" }, address: orderAddress(order).lines };
 }
-async function markPosted(env, origin, id, body, who) {
+async function markPosted(env, origin, id, body, who, wait) {
   if (!/^[0-9a-f-]{36}$/.test(String(id))) return fail(400, "That isn't an order number.");
   const order = await readJSON(env, orderKey(id));
   if (!order || order.status !== "emailed") return fail(404, "There's no paid order like that.");
@@ -1128,12 +1147,12 @@ async function markPosted(env, origin, id, body, who) {
   }
   order.posted = { at: new Date().toISOString(), by: String(who || "").trim().toLowerCase(), carrier: track.carrier, name: track.name, number: track.number, link: track.link, emailed };
   order.step = "posted"; order.stepAt = order.posted.at;
-  order.sheetUpdate = await updateOrderSheet(env, order.number || id.slice(0, 8), sheetFields(order));
   await writeJSON(env, orderKey(id), order);
+  const job = later(wait, syncSheet(env, id)); if (job) await job;   // the sheet follows, without holding the page up
   return json({ order: orderRow(order, origin) });
 }
 
-async function setStep(env, origin, id, body, who) {
+async function setStep(env, origin, id, body, who, wait) {
   if (!/^[0-9a-f-]{36}$/.test(String(id))) return fail(400, "That isn't an order number.");
   const step = String((body && body.step) || "");
   if (!STEPS.some((x) => x[0] === step)) return fail(400, "There's no step called that.");
@@ -1142,8 +1161,8 @@ async function setStep(env, origin, id, body, who) {
   if (!order || order.status !== "emailed") return fail(404, "There's no paid order like that.");
   if (order.posted) return fail(409, "That order has been posted, so its step can't change.");
   order.step = step; order.stepAt = new Date().toISOString(); order.stepBy = String(who || "").trim().toLowerCase();
-  order.sheetUpdate = await updateOrderSheet(env, order.number || id.slice(0, 8), sheetFields(order));
   await writeJSON(env, orderKey(id), order);
+  const job = later(wait, syncSheet(env, id)); if (job) await job;   // the sheet follows, without holding the page up
   return json({ order: orderRow(order, origin) });
 }
 
@@ -1154,7 +1173,7 @@ async function adminView(env, site) {
   return json({ site, other, settings: mine, otherSettings: theirs, same: sameSections(mine, theirs), sections: SECTIONS,
                 saved: savedObj && savedObj.uploaded ? new Date(savedObj.uploaded).toISOString() : null });
 }
-async function adminRoute(request, env, parts, m) {
+async function adminRoute(request, env, parts, m, wait) {
   const who = await verifyAccess(request, env);
   if (!who.ok) return fail(403, who.why);
   if (!env.ORDERS) return fail(503, "The settings storage (ORDERS) isn't connected on this site.");
@@ -1191,11 +1210,11 @@ async function adminRoute(request, env, parts, m) {
   if (parts[1] === "orders" && parts.length === 2 && m === "GET") return json({ orders: await paidOrders(env, new URL(request.url).origin), carriers: CARRIERS, steps: STEPS });
   if (parts[1] === "orders" && parts.length === 4 && parts[3] === "step" && m === "POST") {
     let body; try { body = await request.json(); } catch (e) { body = {}; }
-    return setStep(env, new URL(request.url).origin, parts[2], body || {}, who.email);
+    return setStep(env, new URL(request.url).origin, parts[2], body || {}, who.email, wait);
   }
   if (parts[1] === "orders" && parts.length === 4 && parts[3] === "posted" && m === "POST") {
     let body; try { body = await request.json(); } catch (e) { body = {}; }
-    return markPosted(env, new URL(request.url).origin, parts[2], body || {}, who.email);
+    return markPosted(env, new URL(request.url).origin, parts[2], body || {}, who.email, wait);
   }
   if (parts[1] === "test-email" && parts.length === 2 && m === "POST") {
     let body; try { body = await request.json(); } catch (e) { body = {}; }
@@ -1232,7 +1251,7 @@ export async function onRequest(context) {
     return json(publicView(await loadSettings(env, siteOf(url.origin))));
   }
   if (parts[0] === "admin") {                                  // the admin page's: only with your Cloudflare Access pass
-    try { return await adminRoute(request, env, parts, m); } catch (err) { return fail(500, "The settings couldn't be saved: " + (err && err.message ? err.message : "unknown")); }
+    try { return await adminRoute(request, env, parts, m, context.waitUntil ? context.waitUntil.bind(context) : null); } catch (err) { return fail(500, "The settings couldn't be saved: " + (err && err.message ? err.message : "unknown")); }
   }
   if (parts[0] === "newsletter" && parts.length === 1) {       // needs none of the ordering set-up
     if (m === "GET") return json({ turnstile: env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? String(env.TURNSTILE_SITE_KEY) : null });   // the page asks whether to show the check
