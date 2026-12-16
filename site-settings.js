@@ -35,6 +35,33 @@ export const EMAILS = [
   ["signupNote", "New sign-up note", "you", "When someone new joins the mailing list", false],
 ];
 export const MAX_COPIES = 3;
+
+/* (16 Dec) The wording of an email, where the admin page can change it: [part, label, as built, longest].
+   {first name}, {order number} and {models} ("model" or "models") are filled in for each customer.
+   Only the lines that differ from these are kept in the settings; a blank one goes back to the original. */
+export const EMAIL_WORDING = {
+  feedbackRequest: [
+    ["subject", "Subject", "How did we do, {first name}? Your Misogi Model order {order number}", 200],
+    ["heading", "Heading", "How did we do, {first name}?", 200],
+    ["body", "Main paragraph", "Your {models} should have reached you by now. We make every one by hand, so we'd love to know what you think, and a photo of yours in its new home would make our day.", 1500],
+    ["hint", "Under the stars", "Tap a star to start: it takes about a minute.", 300],
+    ["footer", "Footer line", "Something not right with your order? Just reply to this email and we'll put it right.", 600],
+  ],
+};
+const wordsOf = (key, given) => {
+  const parts = EMAIL_WORDING[key], g = given && typeof given === "object" ? given : {}, out = {};
+  if (!parts) return out;
+  for (const [part, , std, max] of parts) {
+    const v = typeof g[part] === "string" ? g[part].replace(/\r\n?/g, "\n").trim().slice(0, max) : "";
+    if (v && v !== std) out[part] = v;
+  }
+  return out;
+};
+/* The words an email goes out with: the admin page's, or as built. */
+export function emailWords(settings, key) {
+  const e = settings && settings.emails && settings.emails[key], w = wordsOf(key, e && e.words);
+  return Object.fromEntries((EMAIL_WORDING[key] || []).map(([part, , std]) => [part, w[part] || std]));
+}
 export const EMAIL_RE = /^[^\s@<>",;]{1,64}@[^\s@<>",;]{1,190}\.[a-z]{2,}$/i;
 
 /* The words the admin page can change: the homepage's titles and the lines under them, and the
@@ -362,7 +389,8 @@ function emailsOf(given) {
   const g = given && typeof given === "object" ? given : {};
   return Object.fromEntries(EMAILS.map(([k, , , , always]) => { const e = g[k] && typeof g[k] === "object" ? g[k] : {};
     const copy = [...new Set((Array.isArray(e.copy) ? e.copy : []).map(addrOf).filter((a) => EMAIL_RE.test(a)))].slice(0, MAX_COPIES);
-    return [k, { on: always ? true : bool(e.on, true), copy }]; }));
+    const words = wordsOf(k, e.words);
+    return [k, { on: always ? true : bool(e.on, true), copy, ...(Object.keys(words).length ? { words } : {}) }]; }));
 }
 /* What the server needs to send one email: whether it goes, and who gets a copy. */
 export function emailSetting(settings, key) {
@@ -424,6 +452,9 @@ export function checkSettings(input) {
       else if (seenA.has(v)) add("emails", name + ": " + v + " is in the copies twice.");
       seenA.add(v); });
     if (list.length > MAX_COPIES) add("emails", name + ": that's more than " + MAX_COPIES + " copy addresses.");
+    const w = em[k] && em[k].words && typeof em[k].words === "object" ? em[k].words : {};
+    for (const [part, label, , max] of EMAIL_WORDING[k] || [])
+      if (typeof w[part] === "string" && w[part].trim().length > max) add("emails", name + ": the " + label.toLowerCase() + " is too long (" + max + " characters at most).");
   }
   return out;
 }
@@ -557,7 +588,9 @@ export function describeChanges(beforeIn, afterIn) {
   for (const [k, name] of EMAILS) { const o = A.emails[k], n = B.emails[k];
     if (o.on !== n.on) add("emails", name + " " + onOff(n.on));
     for (const a of n.copy) if (!o.copy.includes(a)) add("emails", name + ": copy to " + a + " added");
-    for (const a of o.copy) if (!n.copy.includes(a)) add("emails", name + ": copy to " + a + " removed"); }
+    for (const a of o.copy) if (!n.copy.includes(a)) add("emails", name + ": copy to " + a + " removed");
+    for (const [part, label] of EMAIL_WORDING[k] || []) { const ow = (o.words || {})[part], nw = (n.words || {})[part];
+      if (ow !== nw) add("emails", name + ": " + label.toLowerCase() + (nw ? " reworded" : " back to the original")); } }
   // anything else: never miss a section
   for (const k of SECTIONS) if (!same(A[k], B[k]) && !out.some((x) => x.section === k)) add(k, SECTION_NAMES[k] + " changed");
   return out;

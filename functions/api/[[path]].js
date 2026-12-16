@@ -74,7 +74,7 @@
                                            since they went in the basket (and so can't be checked out).
      The admin ones need Cloudflare Access's signed pass for ADMIN_EMAIL, checked here as well as at the door. */
 import { PRICING, itemFromDesign, priceItem, priceCart, money, staplesFor, deliveryName } from "../../order-pricing.js";
-import { DEFAULT_SETTINGS, SECTIONS, sanitise, publicView, applyToPricing, sameSections, copySections, unavailableIn, checkSettings, emailSetting, EMAILS, describeChanges } from "../../site-settings.js";
+import { DEFAULT_SETTINGS, SECTIONS, sanitise, publicView, applyToPricing, sameSections, copySections, unavailableIn, checkSettings, emailSetting, emailWords, EMAILS, describeChanges } from "../../site-settings.js";
 
 const MAX_MODEL = 80 * 1024 * 1024, MAX_PREVIEW = 3 * 1024 * 1024;
 /* How much print file goes into one email as attachments. An attachment travels base64-encoded, a
@@ -1012,7 +1012,8 @@ async function testEmail(env, origin, key) {
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
   else if (key === "feedbackRequest") { const m = feedbackEmail({ number: "MM-AB12C", date: mailDate(), first: "Sam", link: origin + "/feedback/?order=MM-AB12C",
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },
-              { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }] });
+              { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }] },
+      emailWords(await loadSettings(env, siteOf(origin)), "feedbackRequest"));
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
   else if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample)) })).ok;
   else if (key === "contactReply") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactReplyEmail(sample)) })).ok;
@@ -1129,26 +1130,31 @@ export function postedEmail(o) {
    stars, a comment and photos. Each star is a button to the feedback page with that star already
    picked. Built and testable from the admin page's Emails tab; the automatic sending and the feedback
    page come next. */
-export function feedbackEmail(o) {
+export function feedbackEmail(o, words) {
   // o: { number, date, first, link: base address for the feedback page, items: [{ name, picture, size }] }
+  // words: the wording from the admin page's Emails tab (emailWords), else as built
   const F = MAIL_FONT, INK = MAIL_INK, MUTED = MAIL_MUTED, LINE = MAIL_LINE, band = MAIL_TONES.customer.band;
-  const hello = "How did we do" + (o.first ? ", " + o.first : "") + "?";
+  const W = words || emailWords({}, "feedbackRequest");
+  // (16 Dec) the placeholders filled in; with no first name, ", {first name}" goes altogether
+  const fill = (t) => String(t || "").replace(/,?[ \t]*\{first name\}/gi, (m) => o.first ? m.replace(/\{first name\}/i, o.first) : "")
+    .replace(/\{order number\}/gi, o.number).replace(/\{models\}/gi, o.items.length > 1 ? "models" : "model");
+  const lines = (t) => esc(fill(t)).replace(/\n/g, "<br>");
+  const hello = fill(W.heading);
   const go = (n) => o.link + (o.link.includes("?") ? "&" : "?") + "stars=" + n;
   const stars = [1, 2, 3, 4, 5].map((n) => `<td style="padding:0 4px;text-align:center"><a href="${esc(go(n))}" style="display:block;width:56px;height:56px;border-radius:12px;background:#FFF3EE;color:${band};font:400 30px/56px Arial,sans-serif;text-decoration:none" aria-label="${n} star${n > 1 ? "s" : ""}">&#9733;</a><div style="padding-top:6px;font:600 13px/16px ${F};color:${MUTED}">${n}</div></td>`).join("");
   const rows = o.items.map((it) => `<tr><td style="padding:12px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td class="pic" width="96" style="width:96px;vertical-align:top;padding-right:14px">${it.picture ? `<img src="${esc(it.picture)}" width="96" alt="${esc(it.name)}" style="width:100%;max-width:96px;height:auto;border-radius:8px;display:block;border:0">` : ""}</td>
 <td style="vertical-align:middle;font:400 14px/21px ${F};color:${MUTED}"><b style="display:block;font:700 16px/22px ${F};color:${INK}">${esc(it.name)}</b>${esc(it.size)}</td></tr></table></td></tr>`).join("");
-  const words = "Your " + (o.items.length > 1 ? "models" : "model") + " should have reached you by now. We make every one by hand, so we'd love to know what you think, and a photo of yours in its new home would make our day.";
-  const body = mailP(esc(words), false)
+  const body = mailP(lines(W.body), false)
     + `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:4px auto 0"><tr>${stars}</tr></table>`
-    + `<p style="margin:10px 0 18px;text-align:center;font:400 14px/20px ${F};color:${MUTED}">Tap a star to start: it takes about a minute.</p>`
+    + `<p style="margin:10px 0 18px;text-align:center;font:400 14px/20px ${F};color:${MUTED}">${lines(W.hint)}</p>`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${LINE}">${rows}</table>`;
   const html = cardEmail({ tone: "customer", kicker: "Order " + esc(o.number), date: esc(o.date), title: esc(hello), body, preheader: esc(hello + " Tap a star: it takes about a minute."),
-    footer: custFoot(`Something not right with your order? Just reply to this email and we'll put it right.<br><br>`) });
-  const text = [hello, "Order " + o.number + ", " + o.date, "", words, "", "Tap a star to start (it takes about a minute):",
+    footer: custFoot(lines(W.footer) + `<br><br>`) });
+  const text = [hello, "Order " + o.number + ", " + o.date, "", fill(W.body), "", fill(W.hint),
     ...[5, 4, 3, 2, 1].map((n) => "★".repeat(n) + "  " + go(n)), "", ...o.items.map((it) => it.name + "  " + it.size), "",
-    "Something not right with your order? Just reply to this email and we'll put it right.", "", "Misogi Model  misogimodel.com"].join("\n");
-  return { subject: hello + " Your Misogi Model order " + o.number, html, text };
+    fill(W.footer), "", "Misogi Model  misogimodel.com"].join("\n");
+  return { subject: fill(W.subject).replace(/\s+/g, " ").trim(), html, text };
 }
 function postedDetails(order, origin, track) {
   const p = order.price || {}, cur = p.currency || PRICING.currency;
