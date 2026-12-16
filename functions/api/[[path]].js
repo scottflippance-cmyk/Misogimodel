@@ -990,7 +990,7 @@ export async function verifyAccess(request, env, now = Date.now()) {
    to its copies or to anyone else), with "[Test]" in front of its subject. It goes whether the email is
    switched on or not, so you can look before you switch it on. The new order email can't be faked this
    way: a test order on Preview sends the real thing. */
-export const TESTABLE = ["orderConfirmation", "orderPosted", "contactMessage", "contactReply", "welcome", "signupNote"];
+export const TESTABLE = ["orderConfirmation", "orderPosted", "feedbackRequest", "contactMessage", "contactReply", "welcome", "signupNote"];
 async function testEmail(env, origin, key) {
   if (!TESTABLE.includes(key)) return fail(400, key === "newOrder" ? "Place a test order on the Preview site to see this one." : "There's no email called that.");
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "Emails aren't set up on this site (RESEND_API_KEY and ORDER_EMAIL_TO).");
@@ -1009,6 +1009,10 @@ async function testEmail(env, origin, key) {
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },
               { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }],
       delivery: { name: "UK standard delivery", time: "3–5 working days" }, address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] });
+    ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
+  else if (key === "feedbackRequest") { const m = feedbackEmail({ number: "MM-AB12C", date: mailDate(), first: "Sam", link: origin + "/feedback/?order=MM-AB12C",
+      items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },
+              { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }] });
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
   else if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample)) })).ok;
   else if (key === "contactReply") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactReplyEmail(sample)) })).ok;
@@ -1120,6 +1124,31 @@ export function postedEmail(o) {
     ...o.items.map((it) => it.name + "  " + it.size), "", "Posting to:", ...(o.address.length ? o.address : ["The address you gave at checkout"]), "",
     "Questions about your order? Just reply to this email, or use https://misogimodel.com/contact/ and quote " + o.number + ".", "", "Misogi Model  misogimodel.com"].join("\n");
   return { subject: "Your Misogi Model order " + o.number + " is on its way", html, text };
+}
+/* (16 Dec, ID107) "How did we do?": a few days after an order is posted, the customer is asked for
+   stars, a comment and photos. Each star is a button to the feedback page with that star already
+   picked. Built and testable from the admin page's Emails tab; the automatic sending and the feedback
+   page come next. */
+export function feedbackEmail(o) {
+  // o: { number, date, first, link: base address for the feedback page, items: [{ name, picture, size }] }
+  const F = MAIL_FONT, INK = MAIL_INK, MUTED = MAIL_MUTED, LINE = MAIL_LINE, band = MAIL_TONES.customer.band;
+  const hello = "How did we do" + (o.first ? ", " + o.first : "") + "?";
+  const go = (n) => o.link + (o.link.includes("?") ? "&" : "?") + "stars=" + n;
+  const stars = [1, 2, 3, 4, 5].map((n) => `<td style="padding:0 4px;text-align:center"><a href="${esc(go(n))}" style="display:block;width:56px;height:56px;border-radius:12px;background:#FFF3EE;color:${band};font:400 30px/56px Arial,sans-serif;text-decoration:none" aria-label="${n} star${n > 1 ? "s" : ""}">&#9733;</a><div style="padding-top:6px;font:600 13px/16px ${F};color:${MUTED}">${n}</div></td>`).join("");
+  const rows = o.items.map((it) => `<tr><td style="padding:12px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="pic" width="96" style="width:96px;vertical-align:top;padding-right:14px">${it.picture ? `<img src="${esc(it.picture)}" width="96" alt="${esc(it.name)}" style="width:100%;max-width:96px;height:auto;border-radius:8px;display:block;border:0">` : ""}</td>
+<td style="vertical-align:middle;font:400 14px/21px ${F};color:${MUTED}"><b style="display:block;font:700 16px/22px ${F};color:${INK}">${esc(it.name)}</b>${esc(it.size)}</td></tr></table></td></tr>`).join("");
+  const words = "Your " + (o.items.length > 1 ? "models" : "model") + " should have reached you by now. We make every one by hand, so we'd love to know what you think, and a photo of yours in its new home would make our day.";
+  const body = mailP(esc(words), false)
+    + `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:4px auto 0"><tr>${stars}</tr></table>`
+    + `<p style="margin:10px 0 18px;text-align:center;font:400 14px/20px ${F};color:${MUTED}">Tap a star to start: it takes about a minute.</p>`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${LINE}">${rows}</table>`;
+  const html = cardEmail({ tone: "customer", kicker: "Order " + esc(o.number), date: esc(o.date), title: esc(hello), body, preheader: esc(hello + " Tap a star: it takes about a minute."),
+    footer: custFoot(`Something not right with your order? Just reply to this email and we'll put it right.<br><br>`) });
+  const text = [hello, "Order " + o.number + ", " + o.date, "", words, "", "Tap a star to start (it takes about a minute):",
+    ...[5, 4, 3, 2, 1].map((n) => "★".repeat(n) + "  " + go(n)), "", ...o.items.map((it) => it.name + "  " + it.size), "",
+    "Something not right with your order? Just reply to this email and we'll put it right.", "", "Misogi Model  misogimodel.com"].join("\n");
+  return { subject: hello + " Your Misogi Model order " + o.number, html, text };
 }
 function postedDetails(order, origin, track) {
   const p = order.price || {}, cur = p.currency || PRICING.currency;
