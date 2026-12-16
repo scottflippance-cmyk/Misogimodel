@@ -335,15 +335,22 @@ section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
 .mail .copies{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
 .mail .copies input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:12.5px;width:210px;color:var(--ink)}
 .mail .copies input.bad{border-color:var(--bad);background:#FDF1EF}
-/* (16 Dec) an email's wording, in a panel that opens under it; each box as tall as its text */
-.mail .wording{grid-column:1/-1;margin-top:2px}
-.mail .wording > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ink);padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
-.mail .wording > summary::-webkit-details-marker{display:none}
-.mail .wording > summary .ar{display:inline-block;transition:transform .15s;color:var(--muted)}
-.mail .wording[open] > summary .ar{transform:rotate(90deg)}
-.mail .wording .edited{font-weight:500;color:var(--acc)}
-.mail .wbox{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#FBFAF7}
-.mail .wbox .hint{font-size:12px;color:var(--muted);margin:0 0 8px}
+/* (16 Dec) Edit opens an email's panel: its copies, then its wording, each box as tall as its text */
+.mail .acts{gap:6px;flex-wrap:nowrap}
+.mail .rpill{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:9px;background:#F1ECFB;color:#5B3FA8;cursor:default}
+.mail .medit{position:relative;display:inline-flex;align-items:center;justify-content:center;width:34px;padding-left:0;padding-right:0}
+.mail.editing .medit{background:var(--ink);color:#fff;border-color:var(--ink)}
+.mail .medit.is-edited::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--acc);border:2px solid #fff}
+.mail .cc{font-size:12.5px;color:var(--muted);margin-top:6px}
+.mail.editing .cc{display:none}
+.mail .wbox{grid-column:1/-1;margin-top:4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#FBFAF7}
+.mail .wbox .copies{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
+.mail .wbox .copies .lab{min-width:150px}
+.mail .wbox .cp1{display:inline-flex;align-items:center;gap:2px}
+.mail .wbox .cx{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:7px;padding:0}
+.mail .wbox .cx:hover{color:var(--bad);background:#FDF1EF}
+.mail .wbox .wtitle{font-size:12.5px;font-weight:600;margin:14px 0 2px;padding-top:12px;border-top:1px solid var(--line)}
+.mail .wbox .hint{font-size:12px;color:var(--muted);margin:2px 0 8px}
 .mail .wbox code{background:#EFEDE8;border-radius:5px;padding:1px 5px;font-size:11.5px}
 .mail .wbox .trow{grid-template-columns:150px minmax(0,1fr) 54px}
 .mail .wbox .tin{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;line-height:1.45;background:#fff;resize:none;overflow:hidden;field-sizing:content;min-height:0}
@@ -1252,60 +1259,66 @@ function renderEmails() {
   sec.append(el("div", { class: "mgrp" + (who === "customer" ? " c" : ""), "data-group": who }, el("span", { class: "gpill" }, title), el("span", { class: "sub" }, sub)));
   for (const [key, name, to, when, always] of S.EMAILS.filter((x) => x[2] === who)) {
     const e = work.emails[key] || (work.emails[key] = { on: true, copy: [] });
-    const row = el("div", { class: "mail" + (e.on ? "" : " off"), "data-email": key });
+    const row = el("div", { class: "mail" + (e.on ? "" : " off") + (mailOpen.has(key) ? " editing" : ""), "data-email": key });
     const test = TESTABLE.includes(key)
       ? el("button", { class: "btn sm", onclick: (ev) => sendTest(key, ev.currentTarget) }, "Send me a test")
       : el("span", { class: "tnote" }, "To see it, place a test order on Preview");
-    row.append(el("div", {}, el("b", {}, name), el("span", { class: "to" + (to === "customer" ? " c" : "") }, to === "you" ? "To you" : "To the customer"), el("div", { class: "who" }, when)),
-      el("div", { class: "acts" }, test),
+    const inResend = S.RESEND_EMAILS.includes(key);
+    const edited = !!(e.words && Object.keys(e.words).length);
+    const edit = el("button", { class: "btn sm medit" + (edited ? " is-edited" : ""), type: "button", title: edited ? "Edit (wording changed)" : "Edit", "aria-label": "Edit " + name,
+      "aria-expanded": String(mailOpen.has(key)), html: PENCIL, onclick: () => { mailOpen.has(key) ? mailOpen.delete(key) : mailOpen.add(key); renderEmails(); } });
+    // (16 Dec) the copies, as words, until Edit is pressed
+    const list = e.copy.filter((a) => String(a).trim());
+    row.append(el("div", {}, el("b", {}, name), el("span", { class: "to" + (to === "customer" ? " c" : "") }, to === "you" ? "To you" : "To the customer"), el("div", { class: "who" }, when),
+        el("div", { class: "cc" }, el("span", {}, to === "you" ? "Cc:" : "Bcc:"), " ", list.length ? list.join(", ") : "nobody else")),
+      el("div", { class: "acts" }, inResend ? el("span", { class: "rpill", title: "Its look and wording are edited in Resend, under Templates" }, "Resend") : null, test, edit),
       tog(e.on, (v) => { e.on = v; row.classList.toggle("off", !v); refresh(); }, always, always ? name + " is always sent" : "Send " + name));
     if (always) row.lastChild.title = "Always sent, so nothing is missed";
-    const copies = el("div", { class: "copies" }, el("span", {}, to === "you" ? "Cc:" : "Bcc:"));
-    e.copy.forEach((a, i) => copies.append(
-      el("input", { type: "email", value: a, placeholder: "name@example.com", "aria-label": name + " copy " + (i + 1), "data-copy": i,
-        oninput: (ev) => { e.copy[i] = ev.target.value; refresh(); } }),
-      el("button", { class: "cx", title: "Remove", "aria-label": "Remove this copy", onclick: () => { e.copy.splice(i, 1); renderEmails(); refresh(); } }, "×")));
-    if (!e.copy.length) copies.append(el("span", {}, "nobody else"));
-    if (e.copy.length < S.MAX_COPIES) copies.append(el("button", { class: "btn sm", onclick: () => { e.copy.push(""); renderEmails(); refresh();
-      const ins = sec.querySelectorAll('[data-email="' + key + '"] input'); ins[ins.length - 1].focus(); } }, "+ Add a copy"));
-    row.append(copies);
-    if (S.EMAIL_WORDING[key]) row.append(wordingPanel(key, e));
+    if (mailOpen.has(key)) row.append(mailEditor(key, name, to, e, inResend));
     sec.append(row);
   }
   }
 }
-/* (16 Dec) "Edit the wording": a box for each line of the email, as tall as its text. Only lines that
-   differ from the original are kept; Reset (or an empty box) puts the original back. */
-const wordingOpen = new Set();
+/* (16 Dec) Edit, under Send me a test, opens the email's panel: its copies (add one, or bin it), then its
+   wording, a box for each line, as tall as its text. Only lines that differ from the original are kept;
+   Reset (or an empty box) puts the original back. The Resend ones are worded in Resend. */
+const mailOpen = new Set();
+const PENCIL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const BIN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 function fitBox(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
-function wordingPanel(key, e) {
-  const parts = S.EMAIL_WORDING[key], d = el("details", { class: "wording", "data-wording": key });
-  if (wordingOpen.has(key)) d.open = true;
-  const mark = el("span", { class: "edited" });
-  const showMark = () => { const n = Object.keys(e.words || {}).length; mark.textContent = n ? "· edited" : ""; };
-  d.append(el("summary", {}, el("span", { class: "ar" }, "▸"), " Edit the wording ", mark));
-  const box = el("div", { class: "wbox" });
-  const hint = el("p", { class: "hint" }, "Change any line, then Save and publish. ", el("code", {}, "{first name}"), ", ", el("code", {}, "{order number}"), " and ", el("code", {}, "{models}"),
-    " are filled in for each customer. The layout, star buttons and model pictures stay as they are. Send me a test shows your new wording.");
-  box.append(hint);
+function mailEditor(key, name, to, e, inResend) {
+  const box = el("div", { class: "wbox", "data-editor": key });
+  const copies = el("div", { class: "copies" }, el("span", { class: "lab" }, to === "you" ? "Copies (cc)" : "Copies (bcc)"));
+  e.copy.forEach((a, i) => copies.append(el("span", { class: "cp1" },
+    el("input", { type: "email", value: a, placeholder: "name@example.com", "aria-label": name + " copy " + (i + 1), "data-copy": i, oninput: (ev) => { e.copy[i] = ev.target.value; refresh(); } }),
+    el("button", { class: "cx", type: "button", title: "Remove this copy", "aria-label": "Remove this copy", html: BIN, onclick: () => { e.copy.splice(i, 1); renderEmails(); refresh(); } }))));
+  if (e.copy.length < S.MAX_COPIES) copies.append(el("button", { class: "btn sm", type: "button", onclick: () => { e.copy.push(""); renderEmails(); refresh();
+    const ins = document.querySelectorAll('[data-editor="' + key + '"] input[data-copy]'); ins[ins.length - 1].focus(); } }, "+ Add a copy"));
+  box.append(copies);
+  if (inResend) { box.append(el("p", { class: "hint" }, "Its look and wording are edited in Resend, under Templates.")); return box; }
+  const parts = S.EMAIL_WORDING[key] || [];
+  if (!parts.length) return box;
+  const fills = S.EMAIL_FILLS[key] || [], hint = el("p", { class: "hint" }, "Change any line, then Save and publish.");
+  if (fills.length) { hint.append(" "); fills.forEach((f, i) => hint.append(el("code", {}, f), i < fills.length - 2 ? ", " : i === fills.length - 2 ? " and " : "")); hint.append(fills.length > 1 ? " are filled in for each email." : " is filled in for each email."); }
+  hint.append(" The layout stays as it is. Send me a test shows your wording.");
+  box.append(el("div", { class: "wtitle" }, "Wording"), hint);
   for (const [part, label, std, max] of parts) {
-    const now = (e.words && e.words[part]) || std;
     const t = el("textarea", { class: "tin", rows: 1, maxlength: max, "aria-label": label, "data-part": part });
-    t.value = now;
+    t.value = (e.words && e.words[part]) || std;
     const reset = el("button", { class: "rs", type: "button", title: "Put back the original wording" }, "Reset");
     const sync = () => { const v = t.value.trim();
       if (!v || v === std) { if (e.words) delete e.words[part]; } else (e.words = e.words || {})[part] = t.value;
       if (e.words && !Object.keys(e.words).length) delete e.words;
-      reset.disabled = !(e.words && e.words[part]); showMark(); refresh(); };
+      reset.disabled = !(e.words && e.words[part]);
+      const m = document.querySelector('[data-email="' + key + '"] .medit'); if (m) { m.classList.toggle("is-edited", !!e.words); m.title = e.words ? "Edit (wording changed)" : "Edit"; }
+      refresh(); };
     t.addEventListener("input", () => { fitBox(t); sync(); });
     reset.addEventListener("click", () => { t.value = std; fitBox(t); sync(); });
     reset.disabled = !(e.words && e.words[part]);
     box.append(el("div", { class: "trow" }, el("span", {}, label), t, reset));
   }
-  d.append(box); showMark();
-  d.addEventListener("toggle", () => { if (d.open) { wordingOpen.add(key); box.querySelectorAll("textarea").forEach(fitBox); } else wordingOpen.delete(key); });
-  if (d.open) requestAnimationFrame(() => box.querySelectorAll("textarea").forEach(fitBox));
-  return d;
+  requestAnimationFrame(() => box.querySelectorAll("textarea").forEach(fitBox));
+  return box;
 }
 // a copy address that's wrong is outlined in red, as well as listed on the right
 function markCopies(wrong) {

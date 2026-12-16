@@ -176,6 +176,28 @@ const mailTwo = (a, b) => `<table role="presentation" width="100%" cellpadding="
 <td class="half" width="50%" style="vertical-align:top;font:400 14px/21px ${MAIL_FONT};color:${MAIL_INK}">${b}</td></tr></table>`;
 const YOU_FOOT = "Sent to you by misogimodel.com. Switch it off, or add copies, on the admin page under Emails.";
 const custFoot = (before = "", after = "") => `${before}Misogi Model&nbsp;&nbsp; <a href="https://misogimodel.com" style="color:${MAIL_INK}">misogimodel.com</a>${after}`;
+/* (16 Dec) The wording from the admin page's Emails tab, with its {fill-ins} put in. A fill-in with
+   nothing to put (no first name, say) takes its comma and space with it; a sentence whose fill-in is
+   empty is left out. fillText is for subjects and plain text; fillHtml escapes the words first, keeps
+   line breaks, and makes {contact page} the contact page's link. */
+const CONTACT_URL = "https://misogimodel.com/contact/";
+export function fillText(t, vals) {
+  let out = String(t || "");
+  const empty = Object.keys(vals).filter((k) => !String(vals[k] == null ? "" : vals[k]).trim());
+  if (empty.length) {   // a sentence built round an empty fill-in goes; a name just drops out with its comma
+    const named = new RegExp(",?[ \\t]*\\{(" + empty.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\}", "gi");
+    out = out.split(/(?<=[.!?])\s+/).filter((sen) => { const m = sen.match(/\{[^}]+\}/g) || [];
+      const left = m.filter((x) => empty.includes(x.slice(1, -1).toLowerCase()));
+      return !left.length || /,\s*\{/.test(sen) || left.some((x) => /first name|name/.test(x)); }).join(" ").replace(named, "");
+  }
+  return out.replace(/\{([^}]+)\}/g, (m, k) => { const key = k.toLowerCase(); return key in vals ? String(vals[key] == null ? "" : vals[key]) : key === "contact page" ? "contact page (" + CONTACT_URL + ")" : m; })
+    .replace(/[ \t]+([,.!?])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
+}
+export function fillHtml(t, vals) {
+  const mark = "\u0000CP\u0000";
+  return esc(fillText(String(t || "").replace(/\{contact page\}/gi, mark), { ...vals })).replace(/&#39;/g, "'").replace(/\n/g, "<br>")   // an apostrophe is safe in text
+    .split(esc(mark)).join(`<a href="${CONTACT_URL}" style="color:${MAIL_INK}">contact page</a>`);
+}
 
 /* The plain built-in welcome and sign-up note, used when the Resend template isn't there (and for tests).
    (2 Dec) In the card layout; the Resend templates welcome-card and signup-note-card are the same design. */
@@ -658,7 +680,8 @@ async function webhook(request, env) {
     "Address": [a.line1, a.line2, a.city, a.state, a.postal_code, a.country].filter(Boolean).join(", "), "Updates": order.updates ? "Yes" : "No" });
   const sheetNote = await addToOrderSheet(env, sheetRows);
   const n = order.items.length, F = MAIL_FONT, paid = money(session.amount_total != null ? session.amount_total : p.total, p.currency);
-  const html = cardEmail({ tone: "you", kicker: "Order " + esc(short), date: esc(mailDate()), title: "New order: " + n + " " + (n === 1 ? "model" : "models") + ", " + esc(paid),
+  const NW = emailWords(settings, "newOrder"), NV = { "order number": short, "models count": n + " " + (n === 1 ? "model" : "models"), total: paid };
+  const html = cardEmail({ tone: "you", kicker: "Order " + esc(short), date: esc(mailDate()), title: fillHtml(NW.heading, NV),
     body: mailTwo(mailLabel("Send to") + (addr || "—") + (cd.email || cd.phone ? "<br>" + mailMuted([cd.email, cd.phone].filter(Boolean).map(esc).join("<br>")) : ""),
                   mailLabel("Delivery") + esc(deliveryName(p.shipping.label)) + (p.shipping.note ? "<br>" + mailMuted(esc(p.shipping.note)) : "") + "<br><br>" + mailLabel("Updates by email") + (order.updates ? "Yes" : "No"))
       + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px">${blocks.join("\n")}
@@ -674,7 +697,7 @@ async function webhook(request, env) {
       from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>",
       to: [env.ORDER_EMAIL_TO], ...copies(emailSetting(settings, "newOrder"), true),
       reply_to: cd.email || undefined,
-      subject: "New order " + short + ": " + n + (n === 1 ? " model" : " models") + " — " + money(session.amount_total != null ? session.amount_total : p.total, p.currency),
+      subject: fillText(NW.subject, NV).replace(/\s+/g, " "),
       html, attachments,
     }),
   });
@@ -715,28 +738,30 @@ const costLine = (l) => l.key === "icon" ? (l.qty > 1 ? l.label + "s \u00d7" + l
 function countryName(code) {
   try { return new Intl.DisplayNames(["en-GB"], { type: "region" }).of(String(code).toUpperCase()) || code; } catch (e) { return code; }
 }
-export function confirmationEmail(o) {
+export function confirmationEmail(o, words) {
   // o: { number, date, first, items: [{ name, picture, lines: [..], price }], delivery: { name, time, price }, total, address: [..] }
+  // words: the wording from the admin page's Emails tab (emailWords), else as built
   const F = MAIL_FONT, INK = MAIL_INK, MUTED = MAIL_MUTED, LINE = MAIL_LINE;
-  const hello = o.first ? "Thanks, " + o.first + ". Your order is in." : "Thanks. Your order is in.";
+  const W = words || emailWords({}, "orderConfirmation"), V = { "first name": o.first || "", "order number": o.number };
+  const hello = fillText(W.heading, V), lead = o.willEmailPosted ? W.body : W.bodyNoPosted;
   // (2 Dec) no line between models: only under the last, above the delivery
   const rows = o.items.map((it, i) => `<tr><td style="padding:14px 0;${i === o.items.length - 1 ? "border-bottom:1px solid " + LINE : ""}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td class="pic" width="140" style="width:140px;vertical-align:top;padding-right:16px">${it.picture ? `<img src="${esc(it.picture)}" width="140" alt="${esc(it.name)}" style="width:100%;max-width:140px;height:auto;border-radius:10px;display:block;border:0">` : ""}</td>
 <td style="vertical-align:top;font:400 14px/21px ${F};color:${MUTED}"><b style="display:block;font:700 16px/22px ${F};color:${INK};margin-bottom:2px">${esc(it.name)}</b>${it.lines.map(esc).join("<br>")}</td>
 <td style="vertical-align:top;text-align:right;font:600 15px/22px ${F};color:${INK};white-space:nowrap;padding-left:10px">${esc(it.price)}</td></tr></table></td></tr>`).join("");
   const d = o.delivery;
-  const body = mailP(o.willEmailPosted ? "We print every model to order, and we'll email you again when it's posted." : "We print every model to order, and post it as soon as it's ready.", true)
+  const body = mailP(fillHtml(lead, V), true)
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 22px">${rows}
 <tr><td style="padding:12px 0;border-bottom:1px solid ${LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:400 15px/22px ${F};color:${INK}">${esc(d.name)}<br><span style="font-size:13px;color:${MUTED}">${esc(d.time)}</span></td><td style="text-align:right;vertical-align:top;font:600 15px/22px ${F};color:${INK}">${esc(d.price)}</td></tr></table></td></tr>
 <tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:700 17px/24px ${F};color:${INK}">Total paid</td><td style="text-align:right;font:800 20px/24px ${F};color:${INK}">${esc(o.total)}</td></tr></table></td></tr></table>`
     + mailTwo(mailLabel("Posting to") + (o.address.length ? o.address.map(plainAddr).join("<br>") : "The address you gave at checkout"), mailLabel("Delivery") + esc(d.name) + "<br>" + mailMuted(esc(d.time)));
   const html = cardEmail({ tone: "customer", kicker: "Order " + esc(o.number), date: esc(o.date), title: esc(hello), body, preheader: esc(hello) + " Order " + esc(o.number) + ": we print every model to order.",
-    footer: custFoot(`Questions about your order? Just reply to this email, or use our <a href="https://misogimodel.com/contact/" style="color:${INK}">contact page</a>. Quote your order number, ${esc(o.number)}.<br><br>`) });
-  const text = [hello, "Order " + o.number + ", " + o.date, "", o.willEmailPosted ? "We print every model to order, and we'll email you again when it's posted." : "We print every model to order, and post it as soon as it's ready.", "",
+    footer: custFoot(fillHtml(W.footer, V) + `<br><br>`) });
+  const text = [hello, "Order " + o.number + ", " + o.date, "", fillText(lead, V), "",
     ...o.items.flatMap((it) => [it.name + "  " + it.price, ...it.lines.map((l) => "  " + l), ""]),
     d.name + " (" + d.time + ")  " + d.price, "Total paid  " + o.total, "", "Posting to:", ...(o.address.length ? o.address : ["The address you gave at checkout"]), "",
-    "Questions about your order? Just reply to this email, or use https://misogimodel.com/contact/ and quote " + o.number + ".", "", "Misogi Model  misogimodel.com"].join("\n");
-  return { subject: "Your Misogi Model order " + o.number, html, text };
+    fillText(W.footer, V), "", "Misogi Model  misogimodel.com"].join("\n");
+  return { subject: fillText(W.subject, V).replace(/\s+/g, " "), html, text };
 }
 async function confirmCustomer(env, origin, order, session) {
   try {
@@ -752,7 +777,7 @@ async function confirmCustomer(env, origin, order, session) {
       items, delivery: { name: deliveryName(p.shipping.label), time: (p.shipping.note || "") + " once it's posted", price: p.shipping.price ? money(p.shipping.price, cur) : "Free" },
       total: money(session.amount_total != null ? session.amount_total : p.total, cur),
       address: [sd.name || cd.name, a.line1, a.line2, a.city, a.state, a.postal_code, a.country && countryName(a.country)].filter(Boolean).map((x) => String(x).slice(0, 120)) };
-    const m = confirmationEmail(o);
+    const m = confirmationEmail(o, emailWords(settings, "orderConfirmation"));
     const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [email], ...copies(set, false),
       ...(env.ORDER_EMAIL_TO ? { reply_to: env.ORDER_EMAIL_TO } : {}), subject: m.subject, html: m.html, text: m.text });
     if (!r.ok) { console.log("confirmation: Resend said " + r.status); return false; }
@@ -876,22 +901,23 @@ async function unsubscribe(request, env, url) {
 const TOPICS = { order: "An order I've placed", design: "Help with a design", custom: "A custom or bulk request", other: "Something else" };
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, n);
 /* The contact form's two emails: the message to you, and the short reply to the person who wrote. */
-function contactMessageEmail({ name, email, topic, order, message }) {
-  const first = name.split(" ")[0];
-  return { subject: "Contact: " + TOPICS[topic] + " — " + name + (order ? " (order " + order + ")" : ""),
-    html: cardEmail({ tone: "you", kicker: "Contact page", date: esc(mailDate()), title: "Message from " + esc(name),
+function contactMessageEmail({ name, email, topic, order, message }, words) {
+  const first = name.split(" ")[0], W = words || emailWords({}, "contactMessage"), V = { name, "first name": first, topic: TOPICS[topic] };
+  return { subject: fillText(W.subject, V).replace(/\s+/g, " ") + (order ? " (order " + order + ")" : ""),
+    html: cardEmail({ tone: "you", kicker: "Contact page", date: esc(mailDate()), title: fillHtml(W.heading, V),
       body: mailTwo(mailLabel("From") + esc(name) + "<br>" + mailMuted(esc(email)), mailLabel("About") + esc(TOPICS[topic]) + (order ? "<br>" + mailMuted("Order " + esc(order)) : ""))
         + `<div style="margin-top:10px;padding:14px 16px;border-radius:10px;background:#F6F4EF;border-left:3px solid ${MAIL_TONES.you.band};font:400 15px/24px ${MAIL_FONT};color:${MAIL_INK};white-space:pre-wrap">${esc(message)}</div>`,
-      footer: "Reply to this email to answer " + esc(first) + ".<br><br>" + YOU_FOOT }),
+      footer: fillHtml(W.footer, V) + "<br><br>" + YOU_FOOT }),
     text: TOPICS[topic] + "\nFrom: " + name + " <" + email + ">\n" + (order ? "Order: " + order + "\n" : "") + "\n" + message };
 }
-function contactReplyEmail({ name, topic, order }) {
+function contactReplyEmail({ name, topic, order }, words) {
   const first = name.split(" ")[0], about = TOPICS[topic].charAt(0).toLowerCase() + TOPICS[topic].slice(1);
-  return { subject: "We've got your message",
-    html: cardEmail({ tone: "customer", kicker: "Contact", date: esc(mailDate()), title: "Thanks, " + esc(first) + ". We've got your message.",
-      body: mailP("Thanks for getting in touch about " + esc(about) + (order ? " (order " + esc(order) + ")" : "") + ". We'll reply to this address as soon as we can.") + mailP("If you think of anything else, just reply to this email.", true),
+  const W = words || emailWords({}, "contactReply"), V = { "first name": first, topic: about + (order ? " (order " + order + ")" : "") };
+  return { subject: fillText(W.subject, V).replace(/\s+/g, " "),
+    html: cardEmail({ tone: "customer", kicker: "Contact", date: esc(mailDate()), title: fillHtml(W.heading, V),
+      body: mailP(fillHtml(W.body, V)) + mailP(fillHtml(W.body2, V), true),
       footer: custFoot() }),
-    text: "Hi " + first + ",\n\nThanks for getting in touch about " + about + (order ? " (order " + order + ")" : "") + ". We've got your message and will reply to this address as soon as we can.\n\nIf you think of anything else, just reply to this email.\n\nMisogi Model  misogimodel.com" };
+    text: fillText(W.heading, V) + "\n\n" + fillText(W.body, V) + "\n\n" + fillText(W.body2, V) + "\n\nMisogi Model  misogimodel.com" };
 }
 async function contact(request, env) {
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "The contact form isn't switched on just yet");
@@ -910,14 +936,14 @@ async function contact(request, env) {
   const settings = await loadSettings(env, siteOf(new URL(request.url).origin));
   const from = env.CONTACT_EMAIL_FROM || "misogimodel contact <contact@send.misogimodel.com>";
   const r = await resendPost(env, { from, to: [env.ORDER_EMAIL_TO], ...copies(emailSetting(settings, "contactMessage"), true), reply_to: email,
-    ...contactMessageEmail({ name, email, topic, order, message }) });
+    ...contactMessageEmail({ name, email, topic, order, message }, emailWords(settings, "contactMessage")) });
   if (r.ok) {
     // A short confirmation to the sender, unless it's switched off on the admin page. It deliberately
     // doesn't repeat what they wrote, so the form can't be used to send someone else's words to a
     // stranger's inbox. If it fails, the message to you has still gone, so the person is still told it worked.
     const reply = emailSetting(settings, "contactReply");
     if (reply.on) try {
-      const c = await resendPost(env, { from, to: [email], ...copies(reply, false), reply_to: env.ORDER_EMAIL_TO, ...contactReplyEmail({ name, topic, order }) });
+      const c = await resendPost(env, { from, to: [email], ...copies(reply, false), reply_to: env.ORDER_EMAIL_TO, ...contactReplyEmail({ name, topic, order }, emailWords(settings, "contactReply")) });
       if (!c.ok) console.log("contact: the confirmation wasn't sent, Resend said " + c.status);
     } catch (e) { console.log("contact: the confirmation wasn't sent"); }
     return json({ ok: true });
@@ -996,27 +1022,28 @@ async function testEmail(env, origin, key) {
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "Emails aren't set up on this site (RESEND_API_KEY and ORDER_EMAIL_TO).");
   const sample = { name: "Sam Walker", email: "sam@example.com", topic: "design", order: "MM-AB12C",
                    message: "Hello! This is a test message from the admin page, so you can see how the email looks." };
-  const unsub = origin + "/api/unsubscribe?test=1";
+  const unsub = origin + "/api/unsubscribe?test=1", settings = await loadSettings(env, siteOf(origin)), words = (k) => emailWords(settings, k);
   const to = { to: [env.ORDER_EMAIL_TO] }, tag = (m) => ({ ...m, subject: "[Test] " + m.subject });
   const contactFrom = env.CONTACT_EMAIL_FROM || "misogimodel contact <contact@send.misogimodel.com>", newsFrom = env.NEWS_EMAIL_FROM || "misogimodel <hello@send.misogimodel.com>";
   let ok;
   if (key === "orderConfirmation") { const m = confirmationEmail({ number: "MM-AB12C", date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }), first: "Sam",
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", lines: ["The Expedition (25 cm \u00d7 25 cm)", "Custom 3D route", "Custom frame with engraved text"], price: "£124.00" },
               { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", lines: ["The Adventure (15 cm \u00d7 15 cm)"], price: "£49.00" }],
-      delivery: { name: "UK standard delivery", time: "3–5 working days once it's posted", price: "£3.95" }, total: "£176.95", address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] });
+      delivery: { name: "UK standard delivery", time: "3–5 working days once it's posted", price: "£3.95" }, total: "£176.95", address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"],
+      willEmailPosted: emailSetting(settings, "orderPosted").on }, words("orderConfirmation"));
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
   else if (key === "orderPosted") { const m = postedEmail({ number: "MM-AB12C", date: mailDate(), first: "Sam", track: tracking({ carrier: "royalmail", tracking: "AB123456789GB" }),
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },
               { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }],
-      delivery: { name: "UK standard delivery", time: "3–5 working days" }, address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] });
+      delivery: { name: "UK standard delivery", time: "3–5 working days" }, address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] }, words("orderPosted"));
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
   else if (key === "feedbackRequest") { const m = feedbackEmail({ number: "MM-AB12C", date: mailDate(), first: "Sam", link: origin + "/feedback/?order=MM-AB12C",
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },
               { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }] },
-      emailWords(await loadSettings(env, siteOf(origin)), "feedbackRequest"));
+      words("feedbackRequest"));
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
-  else if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample)) })).ok;
-  else if (key === "contactReply") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactReplyEmail(sample)) })).ok;
+  else if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample, words("contactMessage"))) })).ok;
+  else if (key === "contactReply") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactReplyEmail(sample, words("contactReply"))) })).ok;
   else if (key === "welcome") ok = await sendTemplated(env, { from: newsFrom, ...to, subject: "[Test] You're on the list" },
     { id: env.NEWS_WELCOME_TEMPLATE || "welcome-card", variables: { GREETING: "Hi Sam,", UNSUBSCRIBE_URL: unsub, DATE: mailDate() } }, tag(welcomePlain("Sam", unsub)), "test welcome");
   else ok = await sendTemplated(env, { from: newsFrom, ...to, subject: "[Test] New sign-up: sam@example.com" },
@@ -1103,10 +1130,13 @@ export async function paidOrders(env, origin) {
   }
   return out.sort((x, y) => String(y.paid).localeCompare(String(x.paid)));
 }
-export function postedEmail(o) {
+export function postedEmail(o, words) {
   // o: { number, date, first, carrier, number, track: { name, number, link }, items: [{ name, picture, size }], delivery: { name, time }, address: [..] }
+  // words: the wording from the admin page's Emails tab (emailWords), else as built
   const F = MAIL_FONT, INK = MAIL_INK, MUTED = MAIL_MUTED, LINE = MAIL_LINE, t = o.track;
-  const hello = (o.first ? "Good news, " + o.first + ". " : "Good news. ") + "Your order is on its way.";
+  const W = words || emailWords({}, "orderPosted");
+  const V = { "first name": o.first || "", "order number": o.number, carrier: t.name, delivery: o.delivery.time ? o.delivery.name : "", "delivery time": o.delivery.time || "" };
+  const hello = fillText(W.heading, V);
   const nb = (s) => `<span style="white-space:nowrap">${esc(s)}</span>`;
   const rows = o.items.map((it, i) => `<tr><td style="padding:12px 0;${i === o.items.length - 1 ? "border-bottom:1px solid " + LINE : ""}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td class="pic" width="96" style="width:96px;vertical-align:top;padding-right:14px">${it.picture ? `<img src="${esc(it.picture)}" width="96" alt="${esc(it.name)}" style="width:100%;max-width:96px;height:auto;border-radius:8px;display:block;border:0">` : ""}</td>
@@ -1114,17 +1144,17 @@ export function postedEmail(o) {
   const box = t.number || t.link ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 18px" bgcolor="#FFF3EE"><tr>
 <td style="padding:16px 18px;border-radius:12px 0 0 12px;background:#FFF3EE;font:400 14px/21px ${F};color:${INK}"><b style="display:block;font:700 14px/21px ${F}">${esc(t.name)} tracking</b>${t.number ? esc(t.number) : "Follow it with the link"}</td>
 <td style="padding:16px 18px;border-radius:0 12px 12px 0;background:#FFF3EE;text-align:right;vertical-align:middle">${t.link ? `<a href="${esc(t.link)}" style="display:inline-block;padding:10px 16px;border-radius:10px;background:${MAIL_TONES.customer.band};color:#ffffff;font:700 14px/18px ${F};text-decoration:none;white-space:nowrap">Track your parcel</a>` : ""}</td></tr></table>` : "";
-  const body = mailP("We posted your order today with " + esc(t.name) + "." + (o.delivery.time ? " " + esc(o.delivery.name) + " takes " + nb(o.delivery.time) + "." : ""), !box)
+  const body = mailP(fillHtml(W.body, V).split(esc(o.delivery.time || "\u0000")).join(o.delivery.time ? nb(o.delivery.time) : ""), !box)
     + box + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px">${rows}</table>`
     + mailTwo(mailLabel("Posting to") + (o.address.length ? o.address.map(plainAddr).join("<br>") : "The address you gave at checkout"),
               mailLabel("Delivery") + esc(o.delivery.name) + (o.delivery.time ? "<br>" + mailMuted(nb(o.delivery.time)) : ""));
   const html = cardEmail({ tone: "customer", kicker: "Order " + esc(o.number), date: esc(o.date), title: esc(hello), body, preheader: esc(hello),
-    footer: custFoot(`Questions about your order? Just reply to this email, or use our <a href="https://misogimodel.com/contact/" style="color:${INK}">contact page</a>. Quote your order number, ${esc(o.number)}.<br><br>`) });
-  const text = [hello, "Order " + o.number + ", " + o.date, "", "We posted your order today with " + t.name + "." + (o.delivery.time ? " " + o.delivery.name + " takes " + o.delivery.time + "." : ""),
+    footer: custFoot(fillHtml(W.footer, V) + `<br><br>`) });
+  const text = [hello, "Order " + o.number + ", " + o.date, "", fillText(W.body, V),
     ...(t.number ? ["", t.name + " tracking: " + t.number] : []), ...(t.link ? ["Track your parcel: " + t.link] : []), "",
     ...o.items.map((it) => it.name + "  " + it.size), "", "Posting to:", ...(o.address.length ? o.address : ["The address you gave at checkout"]), "",
-    "Questions about your order? Just reply to this email, or use https://misogimodel.com/contact/ and quote " + o.number + ".", "", "Misogi Model  misogimodel.com"].join("\n");
-  return { subject: "Your Misogi Model order " + o.number + " is on its way", html, text };
+    fillText(W.footer, V), "", "Misogi Model  misogimodel.com"].join("\n");
+  return { subject: fillText(W.subject, V).replace(/\s+/g, " "), html, text };
 }
 /* (16 Dec, ID107) "How did we do?": a few days after an order is posted, the customer is asked for
    stars, a comment and photos. Each star is a button to the feedback page with that star already
@@ -1135,10 +1165,8 @@ export function feedbackEmail(o, words) {
   // words: the wording from the admin page's Emails tab (emailWords), else as built
   const F = MAIL_FONT, INK = MAIL_INK, MUTED = MAIL_MUTED, LINE = MAIL_LINE, band = MAIL_TONES.customer.band;
   const W = words || emailWords({}, "feedbackRequest");
-  // (16 Dec) the placeholders filled in; with no first name, ", {first name}" goes altogether
-  const fill = (t) => String(t || "").replace(/,?[ \t]*\{first name\}/gi, (m) => o.first ? m.replace(/\{first name\}/i, o.first) : "")
-    .replace(/\{order number\}/gi, o.number).replace(/\{models\}/gi, o.items.length > 1 ? "models" : "model");
-  const lines = (t) => esc(fill(t)).replace(/\n/g, "<br>");
+  const V = { "first name": o.first || "", "order number": o.number, models: o.items.length > 1 ? "models" : "model" };
+  const fill = (t) => fillText(t, V), lines = (t) => fillHtml(t, V);
   const hello = fill(W.heading);
   const go = (n) => o.link + (o.link.includes("?") ? "&" : "?") + "stars=" + n;
   const stars = [1, 2, 3, 4, 5].map((n) => `<td style="padding:0 4px;text-align:center"><a href="${esc(go(n))}" style="display:block;width:56px;height:56px;border-radius:12px;background:#FFF3EE;color:${band};font:400 30px/56px Arial,sans-serif;text-decoration:none" aria-label="${n} star${n > 1 ? "s" : ""}">&#9733;</a><div style="padding-top:6px;font:600 13px/16px ${F};color:${MUTED}">${n}</div></td>`).join("");
@@ -1171,10 +1199,10 @@ async function markPosted(env, origin, id, body, who, wait) {
   if (order.step === "cancelled") return fail(409, "That order is cancelled: change its step first if it's going out after all.");
   const track = tracking(body);
   if (track.error) return fail(400, track.error);
-  const email = String((order.customer && order.customer.email) || "").trim(), set = emailSetting(await loadSettings(env, siteOf(origin)), "orderPosted");
+  const email = String((order.customer && order.customer.email) || "").trim(), settings = await loadSettings(env, siteOf(origin)), set = emailSetting(settings, "orderPosted");
   let emailed = false;
   if (body.email !== false && set.on && EMAIL.test(email.toLowerCase()) && env.RESEND_API_KEY) {
-    const m = postedEmail(postedDetails(order, origin, track));
+    const m = postedEmail(postedDetails(order, origin, track), emailWords(settings, "orderPosted"));
     const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [email], ...copies(set, false),
       ...(env.ORDER_EMAIL_TO ? { reply_to: env.ORDER_EMAIL_TO } : {}), subject: m.subject, html: m.html, text: m.text });
     if (!r.ok) return fail(502, "The email to the customer couldn't be sent, so the order isn't marked as posted yet. Please try again.");

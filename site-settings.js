@@ -40,6 +40,19 @@ export const MAX_COPIES = 3;
    {first name}, {order number} and {models} ("model" or "models") are filled in for each customer.
    Only the lines that differ from these are kept in the settings; a blank one goes back to the original. */
 export const EMAIL_WORDING = {
+  orderConfirmation: [
+    ["subject", "Subject", "Your Misogi Model order {order number}", 200],
+    ["heading", "Heading", "Thanks, {first name}. Your order is in.", 200],
+    ["body", "Main paragraph", "We print every model to order, and we'll email you again when it's posted.", 1500],
+    ["bodyNoPosted", "Main paragraph, if Order on its way is off", "We print every model to order, and post it as soon as it's ready.", 1500],
+    ["footer", "Footer line", "Questions about your order? Just reply to this email, or use our {contact page}. Quote your order number, {order number}.", 600],
+  ],
+  orderPosted: [
+    ["subject", "Subject", "Your Misogi Model order {order number} is on its way", 200],
+    ["heading", "Heading", "Good news, {first name}. Your order is on its way.", 200],
+    ["body", "Main paragraph", "We posted your order today with {carrier}. {delivery} takes {delivery time}.", 1500],
+    ["footer", "Footer line", "Questions about your order? Just reply to this email, or use our {contact page}. Quote your order number, {order number}.", 600],
+  ],
   feedbackRequest: [
     ["subject", "Subject", "How did we do, {first name}? Your Misogi Model order {order number}", 200],
     ["heading", "Heading", "How did we do, {first name}?", 200],
@@ -47,7 +60,33 @@ export const EMAIL_WORDING = {
     ["hint", "Under the stars", "Tap a star to start: it takes about a minute.", 300],
     ["footer", "Footer line", "Something not right with your order? Just reply to this email and we'll put it right.", 600],
   ],
+  contactReply: [
+    ["subject", "Subject", "We've got your message", 200],
+    ["heading", "Heading", "Thanks, {first name}. We've got your message.", 200],
+    ["body", "Main paragraph", "Thanks for getting in touch about {topic}. We'll reply to this address as soon as we can.", 1500],
+    ["body2", "Second paragraph", "If you think of anything else, just reply to this email.", 1500],
+  ],
+  newOrder: [
+    ["subject", "Subject", "New order {order number}: {models count} — {total}", 200],
+    ["heading", "Heading", "New order: {models count}, {total}", 200],
+  ],
+  contactMessage: [
+    ["subject", "Subject", "Contact: {topic} — {name}", 200],
+    ["heading", "Heading", "Message from {name}", 200],
+    ["footer", "Footer line", "Reply to this email to answer {first name}.", 600],
+  ],
 };
+/* What each email can fill in, shown above its boxes. */
+export const EMAIL_FILLS = {
+  orderConfirmation: ["{first name}", "{order number}", "{contact page}"],
+  orderPosted: ["{first name}", "{order number}", "{carrier}", "{delivery}", "{delivery time}", "{contact page}"],
+  feedbackRequest: ["{first name}", "{order number}", "{models}"],
+  contactReply: ["{first name}", "{topic}"],
+  newOrder: ["{order number}", "{models count}", "{total}"],
+  contactMessage: ["{name}", "{first name}", "{topic}"],
+};
+/* The emails whose look and wording live in Resend, under Templates. */
+export const RESEND_EMAILS = ["welcome", "signupNote"];
 const wordsOf = (key, given) => {
   const parts = EMAIL_WORDING[key], g = given && typeof given === "object" ? given : {}, out = {};
   if (!parts) return out;
