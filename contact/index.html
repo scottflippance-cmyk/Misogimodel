@@ -35,6 +35,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
 .send .cta:disabled{opacity:.6;cursor:progress}
 .msg{margin:0;font-size:14px;color:#5B6470}
 .msg.bad{color:#C2412D}
+.check:empty{display:none}   /* (16 Dec) Cloudflare Turnstile: invisible unless it needs a person to tick */
 /* once sent, the heading, intro and form all give way to just the thank-you */
 .done h1:focus{outline:none}
 @media (max-width:560px){ main{padding:32px 16px 64px} form{padding:18px} .two{grid-template-columns:1fr} }
@@ -87,6 +88,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
   </div>
   <label>Message<textarea name="message" maxlength="4000" required></textarea></label>
   <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+  <div class="check" id="check"></div>
   <div class="send"><button class="cta" type="submit" id="send">Send message</button><p class="msg" id="msg" role="status"></p></div>
 </form>
 <div class="done" id="done" hidden><h1 tabindex="-1">Thanks, your message is on its way.</h1><p class="lede" id="doneText"></p></div>
@@ -97,6 +99,18 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
   const f = document.getElementById("contact"), msg = document.getElementById("msg"), btn = document.getElementById("send");
   const say = (t, bad) => { msg.textContent = t; msg.className = "msg" + (bad ? " bad" : ""); };
   const EMAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
+  /* (16 Dec) Bot check: when the site has Cloudflare Turnstile set up, /api/contact says so and gives its
+     site key; the form then carries an invisible check, and its token goes with the message. */
+  let ts = null, wid = null, token = "";
+  fetch("/api/contact").then((r) => (r.ok ? r.json() : {})).then((c) => {
+    if (!c || typeof c.turnstile !== "string" || !c.turnstile) return;
+    window.__misogiTs = () => { ts = window.turnstile || null; if (!ts) return;
+      wid = ts.render(document.getElementById("check"), { sitekey: c.turnstile, appearance: "interaction-only", action: "contact",
+        callback: (t) => { token = t; }, "expired-callback": () => { token = ""; }, "error-callback": () => { token = ""; } }); };
+    const sc = document.createElement("script"); sc.async = true;
+    sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__misogiTs"; document.head.appendChild(sc);
+  }).catch(() => {});
+  const tokenSoon = async () => { for (let i = 0; i < 40 && !token; i++) await new Promise((r) => setTimeout(r, 250)); return token; };
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
@@ -105,6 +119,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
     if (!EMAIL.test(d.email)) { say("That email address doesn't look quite right.", true); f.elements.email.focus(); return; }
     if (d.message.length < 10) { say("Please write a little more in your message.", true); f.elements.message.focus(); return; }
     btn.disabled = true; say("Sending…");
+    if (wid !== null) {
+      const t = await tokenSoon();
+      if (!t) { say("Please tick the box above to show you're not a robot, then send again.", true); btn.disabled = false; return; }
+      d.turnstile = t;
+    }
     try {
       const r = await fetch("/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(d) });
       const b = await r.json().catch(() => ({}));
@@ -115,7 +134,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
       document.querySelector("#done h1").focus(); window.scrollTo(0, 0);
     } catch (err) {
       say(err.message || "Your message couldn't be sent just now. Please try again in a little while.", true);
-    } finally { btn.disabled = false; }
+    } finally { btn.disabled = false; if (wid !== null) { token = ""; try { ts.reset(wid); } catch (err) {} } }   // a token is good for one message only
   });
 })();
 </script>

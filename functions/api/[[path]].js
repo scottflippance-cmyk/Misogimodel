@@ -900,24 +900,39 @@ async function unsubscribe(request, env, url) {
    the email escaped, so nothing typed can become markup. The hidden "website" box catches bots. */
 const TOPICS = { order: "An order I've placed", design: "Help with a design", custom: "A custom or bulk request", other: "Something else" };
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, n);
-/* The contact form's two emails: the message to you, and the short reply to the person who wrote. */
+/* The contact form's two emails: the message to you, and the short reply to the person who wrote.
+   (16 Dec) Both show the message itself in a plain grey box: no coloured line down its side. */
+/* (16 Dec) What the reply repeats of their message: no links of any kind (web addresses with or without
+   http or www, bare domains such as example.co.uk, email addresses), then the first 500 characters,
+   cut at a space. */
+const LINK_RX = [/\b(?:[a-z][a-z0-9+.-]{1,20}):\/\/\S*/giu, /\b(?:mailto|tel|sms|data|javascript|file):\S*/giu, /\S+@\S+/gu,
+  /(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,62})?[.\u3002\uff0e\uff61])+(?:xn--[a-z0-9-]+|[\p{L}]{2,24})\b(?:[\/:?#]\S*)?/giu];
+export function echoOf(message) {
+  let t = String(message || "");
+  // punctuation round a link stays (the comma after it, the bracket before it): only the link goes
+  for (const rx of LINK_RX) t = t.replace(rx, (m) => { const lead = m.match(/^[(\[{'"\u00ab\u201c\u2018<]+/), tail = m.match(/[.,!?;:)\]}'"\u00bb\u201d\u2019>]+$/);
+    return (lead ? lead[0] : "") + "[link removed]" + (tail && tail[0].length < m.length ? tail[0] : ""); });
+  if (t.length > 500) { const cut = t.slice(0, 500), sp = cut.search(/\s\S*$/); t = (sp > 300 ? cut.slice(0, sp) : cut).trimEnd() + "…"; }
+  return t;
+}
+const msgBox = (message) => `<div style="margin-top:10px;padding:14px 16px;border-radius:10px;background:#F6F4EF;font:400 15px/24px ${MAIL_FONT};color:${MAIL_INK};white-space:pre-wrap">${esc(message)}</div>`;
 function contactMessageEmail({ name, email, topic, order, message }, words) {
   const first = name.split(" ")[0], W = words || emailWords({}, "contactMessage"), V = { name, "first name": first, topic: TOPICS[topic] };
   return { subject: fillText(W.subject, V).replace(/\s+/g, " ") + (order ? " (order " + order + ")" : ""),
     html: cardEmail({ tone: "you", kicker: "Contact page", date: esc(mailDate()), title: fillHtml(W.heading, V),
       body: mailTwo(mailLabel("From") + esc(name) + "<br>" + mailMuted(esc(email)), mailLabel("About") + esc(TOPICS[topic]) + (order ? "<br>" + mailMuted("Order " + esc(order)) : ""))
-        + `<div style="margin-top:10px;padding:14px 16px;border-radius:10px;background:#F6F4EF;border-left:3px solid ${MAIL_TONES.you.band};font:400 15px/24px ${MAIL_FONT};color:${MAIL_INK};white-space:pre-wrap">${esc(message)}</div>`,
+        + msgBox(message),
       footer: fillHtml(W.footer, V) + "<br><br>" + YOU_FOOT }),
     text: TOPICS[topic] + "\nFrom: " + name + " <" + email + ">\n" + (order ? "Order: " + order + "\n" : "") + "\n" + message };
 }
-function contactReplyEmail({ name, topic, order }, words) {
+function contactReplyEmail({ name, topic, order, message }, words) {
   const first = name.split(" ")[0], about = TOPICS[topic].charAt(0).toLowerCase() + TOPICS[topic].slice(1);
   const W = words || emailWords({}, "contactReply"), V = { "first name": first, topic: about + (order ? " (order " + order + ")" : "") };
   return { subject: fillText(W.subject, V).replace(/\s+/g, " "),
     html: cardEmail({ tone: "customer", kicker: "Contact", date: esc(mailDate()), title: fillHtml(W.heading, V),
-      body: mailP(fillHtml(W.body, V)) + mailP(fillHtml(W.body2, V), true),
+      body: mailP(fillHtml(W.body, V)) + (message ? mailLabel("Your message") + msgBox(message) + `<div style="height:18px;line-height:18px;font-size:1px">&nbsp;</div>` : "") + mailP(fillHtml(W.body2, V), true),
       footer: custFoot() }),
-    text: fillText(W.heading, V) + "\n\n" + fillText(W.body, V) + "\n\n" + fillText(W.body2, V) + "\n\nMisogi Model  misogimodel.com" };
+    text: fillText(W.heading, V) + "\n\n" + fillText(W.body, V) + "\n\n" + (message ? "Your message:\n" + message + "\n\n" : "") + fillText(W.body2, V) + "\n\nMisogi Model  misogimodel.com" };
 }
 async function contact(request, env) {
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "The contact form isn't switched on just yet");
@@ -933,17 +948,22 @@ async function contact(request, env) {
   if (!name) return fail(400, "Please add your name.");
   if (!EMAIL.test(email)) return fail(400, "That email address doesn't look quite right.");
   if (message.length < 10) return fail(400, "Please write a little more in your message.");
+  // (16 Dec) with Turnstile set up, only a message that passed the bot check is sent on
+  if (!(await turnstileOk(env, body.turnstile, request.headers.get("CF-Connecting-IP"))))
+    return fail(403, "We couldn't check you're not a robot. Please reload the page and try again.");
   const settings = await loadSettings(env, siteOf(new URL(request.url).origin));
   const from = env.CONTACT_EMAIL_FROM || "misogimodel contact <contact@send.misogimodel.com>";
   const r = await resendPost(env, { from, to: [env.ORDER_EMAIL_TO], ...copies(emailSetting(settings, "contactMessage"), true), reply_to: email,
     ...contactMessageEmail({ name, email, topic, order, message }, emailWords(settings, "contactMessage")) });
   if (r.ok) {
-    // A short confirmation to the sender, unless it's switched off on the admin page. It deliberately
-    // doesn't repeat what they wrote, so the form can't be used to send someone else's words to a
-    // stranger's inbox. If it fails, the message to you has still gone, so the person is still told it worked.
+    // A short confirmation to the sender, unless it's switched off on the admin page. If it fails, the
+    // message to you has still gone, so the person is still told it worked.
+    // (16 Dec) It repeats what they wrote only when the bot check is set up, and then only the first
+    // 500 characters with every web link, web address and email address taken out, so the form
+    // can't be used to send a stranger a link from our address.
     const reply = emailSetting(settings, "contactReply");
     if (reply.on) try {
-      const c = await resendPost(env, { from, to: [email], ...copies(reply, false), reply_to: env.ORDER_EMAIL_TO, ...contactReplyEmail({ name, topic, order }, emailWords(settings, "contactReply")) });
+      const c = await resendPost(env, { from, to: [email], ...copies(reply, false), reply_to: env.ORDER_EMAIL_TO, ...contactReplyEmail({ name, topic, order, message: env.TURNSTILE_SECRET ? echoOf(message) : "" }, emailWords(settings, "contactReply")) });
       if (!c.ok) console.log("contact: the confirmation wasn't sent, Resend said " + c.status);
     } catch (e) { console.log("contact: the confirmation wasn't sent"); }
     return json({ ok: true });
@@ -1300,6 +1320,7 @@ export async function onRequest(context) {
   const url = new URL(request.url), m = request.method;
   const parts = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
   if (parts[0] === "contact" && parts.length === 1) {          // needs none of the ordering set-up
+    if (m === "GET") return json({ turnstile: env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? String(env.TURNSTILE_SITE_KEY) : null });   // (16 Dec) the page asks whether to show the bot check
     if (m !== "POST") return fail(405, "Not allowed.");
     try { return await contact(request, env); } catch (err) { return fail(502, "Your message couldn't be sent just now. Please try again in a little while."); }
   }
