@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@600&family=Playfair+Display:wght@600&family=Montserrat:wght@500;600&family=Oswald:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@600&family=Montserrat:wght@500;600&family=Arvo:wght@700&family=Rubik:wght@600&family=Poppins:wght@600&display=swap" rel="stylesheet">
 
 <style>
 :root{
@@ -1682,9 +1682,10 @@ body.mode-view #mapTools{display:none !important}     /* on the model they'd onl
       <select id="tpFont">
         <option value="inter" style="font-family:'Inter'">Inter</option>
         <option value="cinzel" style="font-family:'Cinzel'">Cinzel</option>
-        <option value="playfair" style="font-family:'Playfair Display'">Playfair</option>
         <option value="montserrat" style="font-family:'Montserrat'">Montserrat</option>
-        <option value="oswald" style="font-family:'Oswald'">Oswald</option>
+        <option value="poppins" style="font-family:'Poppins'">Poppins</option>
+        <option value="rubik" style="font-family:'Rubik'">Rubik</option>
+        <option value="arvo" style="font-family:'Arvo'">Arvo</option>
       </select>
       <label class="field" for="tpSizeNum">Font size</label>
       <div class="slider-row">
@@ -5377,9 +5378,10 @@ function liftUnits(baseY) {
 
 const FONTS = {                                  // [family, weight, fallback]
   inter: ["Inter", 600, "sans-serif"], cinzel: ["Cinzel", 600, "serif"],
-  playfair: ["Playfair Display", 600, "serif"], montserrat: ["Montserrat", 600, "sans-serif"],
-  oswald: ["Oswald", 500, "sans-serif"]
-};
+  montserrat: ["Montserrat", 600, "sans-serif"],
+  arvo: ["Arvo", 700, "serif"], rubik: ["Rubik", 600, "sans-serif"], poppins: ["Poppins", 600, "sans-serif"]
+};                                               // (14 Dec) Oswald and Playfair lost detail in print: removed;
+                                                 // designs saved with them open in Montserrat
 const fontCSS = (key, px) => { const f = FONTS[key]; return f[1] + " " + px + "px '" + f[0] + "', " + f[2]; };
 
 /* Text on the frame is a list, the way icons are: each piece carries its own words, the side it
