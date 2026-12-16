@@ -743,7 +743,7 @@ export function confirmationEmail(o, words) {
   // words: the wording from the admin page's Emails tab (emailWords), else as built
   const F = MAIL_FONT, INK = MAIL_INK, MUTED = MAIL_MUTED, LINE = MAIL_LINE;
   const W = words || emailWords({}, "orderConfirmation"), V = { "first name": o.first || "", "order number": o.number };
-  const hello = fillText(W.heading, V), lead = o.willEmailPosted ? W.body : W.bodyNoPosted;
+  const hello = fillText(W.heading, V), lead = W.body; // (16 Dec) one main paragraph for every order
   // (2 Dec) no line between models: only under the last, above the delivery
   const rows = o.items.map((it, i) => `<tr><td style="padding:14px 0;${i === o.items.length - 1 ? "border-bottom:1px solid " + LINE : ""}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td class="pic" width="140" style="width:140px;vertical-align:top;padding-right:16px">${it.picture ? `<img src="${esc(it.picture)}" width="140" alt="${esc(it.name)}" style="width:100%;max-width:140px;height:auto;border-radius:10px;display:block;border:0">` : ""}</td>
@@ -766,13 +766,13 @@ export function confirmationEmail(o, words) {
 async function confirmCustomer(env, origin, order, session) {
   try {
     const cd = session.customer_details || {}, email = String(cd.email || "").trim();
-    const settings = await loadSettings(env, siteOf(origin)), set = emailSetting(settings, "orderConfirmation"), willEmailPosted = emailSetting(settings, "orderPosted").on;
+    const settings = await loadSettings(env, siteOf(origin)), set = emailSetting(settings, "orderConfirmation");
     if (!set.on || !EMAIL.test(email.toLowerCase()) || !env.RESEND_API_KEY) { order.confirmation = "off"; await writeJSON(env, orderKey(order.id), order); return true; }
     const p = order.price, cur = p.currency;
     const sd = (session.collected_information && session.collected_information.shipping_details) || session.shipping_details || {}, a = sd.address || cd.address || {};
     const items = order.items.map((itemId, i) => ({ name: (order.names && order.names[i]) || "Model " + (i + 1), picture: origin + "/api/items/" + itemId + "/preview.jpg",
       lines: p.items[i].lines.map(costLine), price: money(p.items[i].subtotal, cur) }));
-    const o = { willEmailPosted, number: order.number || order.id.slice(0, 8), first: cleanName(String(sd.name || cd.name || "").split(" ")[0]).slice(0, 30),
+    const o = { number: order.number || order.id.slice(0, 8), first: cleanName(String(sd.name || cd.name || "").split(" ")[0]).slice(0, 30),
       date: new Date(order.paid || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }),
       items, delivery: { name: deliveryName(p.shipping.label), time: (p.shipping.note || "") + " once it's posted", price: p.shipping.price ? money(p.shipping.price, cur) : "Free" },
       total: money(session.amount_total != null ? session.amount_total : p.total, cur),
@@ -1029,8 +1029,7 @@ async function testEmail(env, origin, key) {
   if (key === "orderConfirmation") { const m = confirmationEmail({ number: "MM-AB12C", date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }), first: "Sam",
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", lines: ["The Expedition (25 cm \u00d7 25 cm)", "Custom 3D route", "Custom frame with engraved text"], price: "£124.00" },
               { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", lines: ["The Adventure (15 cm \u00d7 15 cm)"], price: "£49.00" }],
-      delivery: { name: "UK standard delivery", time: "3–5 working days once it's posted", price: "£3.95" }, total: "£176.95", address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"],
-      willEmailPosted: emailSetting(settings, "orderPosted").on }, words("orderConfirmation"));
+      delivery: { name: "UK standard delivery", time: "3–5 working days once it's posted", price: "£3.95" }, total: "£176.95", address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] }, words("orderConfirmation"));
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
   else if (key === "orderPosted") { const m = postedEmail({ number: "MM-AB12C", date: mailDate(), first: "Sam", track: tracking({ carrier: "royalmail", tracking: "AB123456789GB" }),
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },

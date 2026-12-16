@@ -44,7 +44,6 @@ export const EMAIL_WORDING = {
     ["subject", "Subject", "Your Misogi Model order {order number}", 200],
     ["heading", "Heading", "Thanks, {first name}. Your order is in.", 200],
     ["body", "Main paragraph", "We print every model to order, and we'll email you again when it's posted.", 1500],
-    ["bodyNoPosted", "Main paragraph, if Order on its way is off", "We print every model to order, and post it as soon as it's ready.", 1500],
     ["footer", "Footer line", "Questions about your order? Just reply to this email, or use our {contact page}. Quote your order number, {order number}.", 600],
   ],
   orderPosted: [
