@@ -220,8 +220,12 @@ function signupNotePlain(email, first, source, count, date = mailDate()) {
 }
 /* Copies, as the admin page's Emails section sets them: cc on an email to you, bcc on one to a customer. */
 const copies = (e, toYou) => (e && e.copy && e.copy.length ? (toYou ? { cc: e.copy } : { bcc: e.copy }) : {});
+/* (16 Dec) Where a reply goes: every email is sent from a send.misogimodel.com address, which can't receive,
+   so a reply goes to the shop's own inbox (REPLY_TO_EMAIL in Cloudflare, else scott@misogimodel.com).
+   The two emails to you about someone else (a new order, a contact message) reply to that person instead. */
+export const replyTo = (env) => { const a = String((env && env.REPLY_TO_EMAIL) || "").trim(); return EMAIL.test(a) ? a : "scott@misogimodel.com"; };
 const resendPost = (env, msg) => fetch("https://api.resend.com/emails", {
-  method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" }, body: JSON.stringify(msg) });
+  method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" }, body: JSON.stringify({ ...msg, reply_to: msg.reply_to || replyTo(env) }) });
 // a template first; if Resend turns it down, the built-in version
 async function sendTemplated(env, head, template, plain, what) {
   try {
@@ -244,7 +248,7 @@ async function signupEmails(env, email, firstName, origin, source) {
   const where = source === "checkout" ? "checkout, with an order" : "the website";
   const jobs = [];
   // the unsubscribe link also goes in the headers, so mail apps can show their own one-tap button
-  if (welcome.on) jobs.push(sendTemplated(env, { from, to: [email], ...copies(welcome, false), ...(env.ORDER_EMAIL_TO ? { reply_to: env.ORDER_EMAIL_TO } : {}),
+  if (welcome.on) jobs.push(sendTemplated(env, { from, to: [email], ...copies(welcome, false), reply_to: replyTo(env),
       headers: { "List-Unsubscribe": "<" + unsub + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } },
     { id: env.NEWS_WELCOME_TEMPLATE || "welcome-card", variables: { GREETING: first ? "Hi " + first + "," : "Hi,", UNSUBSCRIBE_URL: unsub, DATE: mailDate() } },
     welcomePlain(first, unsub), "welcome"));
@@ -696,7 +700,7 @@ async function webhook(request, env) {
     body: JSON.stringify({
       from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>",
       to: [env.ORDER_EMAIL_TO], ...copies(emailSetting(settings, "newOrder"), true),
-      reply_to: cd.email || undefined,
+      reply_to: cd.email || replyTo(env),
       subject: fillText(NW.subject, NV).replace(/\s+/g, " "),
       html, attachments,
     }),
@@ -779,7 +783,7 @@ async function confirmCustomer(env, origin, order, session) {
       address: [sd.name || cd.name, a.line1, a.line2, a.city, a.state, a.postal_code, a.country && countryName(a.country)].filter(Boolean).map((x) => String(x).slice(0, 120)) };
     const m = confirmationEmail(o, emailWords(settings, "orderConfirmation"));
     const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [email], ...copies(set, false),
-      ...(env.ORDER_EMAIL_TO ? { reply_to: env.ORDER_EMAIL_TO } : {}), subject: m.subject, html: m.html, text: m.text });
+      reply_to: replyTo(env), subject: m.subject, html: m.html, text: m.text });
     if (!r.ok) { console.log("confirmation: Resend said " + r.status); return false; }
     order.confirmation = "sent"; order.confirmedAt = new Date().toISOString(); await writeJSON(env, orderKey(order.id), order);
     return true;
@@ -963,7 +967,7 @@ async function contact(request, env) {
     // can't be used to send a stranger a link from our address.
     const reply = emailSetting(settings, "contactReply");
     if (reply.on) try {
-      const c = await resendPost(env, { from, to: [email], ...copies(reply, false), reply_to: env.ORDER_EMAIL_TO, ...contactReplyEmail({ name, topic, order, message: env.TURNSTILE_SECRET ? echoOf(message) : "" }, emailWords(settings, "contactReply")) });
+      const c = await resendPost(env, { from, to: [email], ...copies(reply, false), reply_to: replyTo(env), ...contactReplyEmail({ name, topic, order, message: env.TURNSTILE_SECRET ? echoOf(message) : "" }, emailWords(settings, "contactReply")) });
       if (!c.ok) console.log("contact: the confirmation wasn't sent, Resend said " + c.status);
     } catch (e) { console.log("contact: the confirmation wasn't sent"); }
     return json({ ok: true });
@@ -1223,7 +1227,7 @@ async function markPosted(env, origin, id, body, who, wait) {
   if (body.email !== false && set.on && EMAIL.test(email.toLowerCase()) && env.RESEND_API_KEY) {
     const m = postedEmail(postedDetails(order, origin, track), emailWords(settings, "orderPosted"));
     const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [email], ...copies(set, false),
-      ...(env.ORDER_EMAIL_TO ? { reply_to: env.ORDER_EMAIL_TO } : {}), subject: m.subject, html: m.html, text: m.text });
+      reply_to: replyTo(env), subject: m.subject, html: m.html, text: m.text });
     if (!r.ok) return fail(502, "The email to the customer couldn't be sent, so the order isn't marked as posted yet. Please try again.");
     emailed = true;
   }
