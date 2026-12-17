@@ -52,9 +52,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
 .ph{width:96px;height:96px;border-radius:12px;position:relative;overflow:hidden;background:#E8E6E1}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .ph .x{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:50%;background:rgba(11,14,18,.72);color:#fff;border:0;font-size:16px;line-height:26px;padding:0;cursor:pointer}
-.add{width:96px;height:96px;border-radius:12px;border:1.5px dashed #C9CFD6;background:#fff;color:#5B6470;font:600 13px Inter,sans-serif;cursor:pointer;padding:0}
+.add{width:200px;height:44px;border-radius:12px;border:1.5px dashed #C9CFD6;background:#fff;color:#5B6470;font:600 14px Inter,sans-serif;cursor:pointer;padding:0;align-self:center}   /* (17 Dec) wider and thinner */
 .add:hover{border-color:#E4572E;color:#E4572E}
-.add big{display:block;font-size:26px;font-weight:400;line-height:1}
+.add span{display:inline-flex;align-items:center;gap:8px}.add big{font-size:22px;font-weight:400;line-height:1}
 .tick{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;line-height:1.45}
 .tick input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:#E4572E;padding:0}
 .small{font-size:13px;color:#5B6470;font-weight:400}
@@ -114,9 +114,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
 <div style="display:grid;gap:8px"><span style="font-size:14px;font-weight:600">Photos of your model <span class="opt" style="font-weight:400;color:#5B6470">(optional, up to 3)</span></span>
 <div class="photos" id="photos"></div>
 <input type="file" id="file" accept="image/*" multiple hidden>
-<span class="small">Any photo from your phone or camera. We make it smaller and remove where it was taken before it's sent.</span></div>
+</div>
 <label class="tick"><input type="checkbox" id="share" checked><span>You can share my comment and photos on the misogimodel website and social media, with my first name only.</span></label>
-<div class="send"><button class="cta" type="submit" id="send">Send my feedback</button><p class="msg" id="msg" role="status" aria-live="polite">You can come back to this link to change it.</p></div>
+<div class="send"><button class="cta" type="submit" id="send">Send my feedback</button><p class="msg" id="msg" role="status" aria-live="polite"></p></div>
 </form>
 </div>
 <div id="done" class="thanks" hidden>
@@ -129,7 +129,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
 </main>
 <script>
 /* (17 Dec, ID107) "How did we do?": the page the email's stars open. The link carries the order and its
-   signature (?o=…&k=…), and the star tapped (&stars=4). It shows the order, the stars (changeable), a
+   signature (?o=…&k=…), and the star tapped (&stars=4, not used since 17 Dec: it opens at 5 stars). It shows the order, the stars (changeable), a
    comment box, up to 3 photos and the OK-to-share tick (ticked to start, 17 Dec; they can untick it), and sends them to
    /api/feedback. Photos are redrawn here as JPEGs no wider than 2000 px, which also leaves behind where
    they were taken. ?test=1 is the admin page's test email: the page works, but nothing is saved. */
@@ -137,7 +137,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search), test = q.get("test") === "1", o = q.get("o") || "", k = q.get("k") || "";
   const WORDS = ["", "1 star: sorry it wasn't better", "2 stars", "3 stars", "4 stars", "5 stars: thank you!"];
-  let rating = Math.max(0, Math.min(5, parseInt(q.get("stars"), 10) || 0)), kept = [], added = [], busy = false;
+  // (17 Dec) the page opens at 5 stars, whichever star was tapped in the email (or at what they sent before)
+  let rating = 0, kept = [], added = [], busy = false;
   const api = "/api/feedback" + (test ? "?test=1" : "?o=" + encodeURIComponent(o) + "&k=" + encodeURIComponent(k));
   const show = (id) => { for (const x of ["loading", "oops", "ask", "done"]) $(x).hidden = x !== id; };
   const oops = (t) => { $("oopsMsg").textContent = t; show("oops"); };
@@ -177,7 +178,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
     const files = [...e.target.files]; e.target.value = "";
     for (const f of files) {
       if (kept.length + added.length >= 3) { say("Up to 3 photos, please.", true); break; }
-      try { const blob = await toJpeg(f); added.push({ blob, url: URL.createObjectURL(blob) }); drawPhotos(); say("You can come back to this link to change it."); }
+      try { const blob = await toJpeg(f); added.push({ blob, url: URL.createObjectURL(blob) }); drawPhotos(); say(""); }
       catch (err) { say("That photo couldn't be opened here: please try a JPG or PNG.", true); }
     }
   });
@@ -194,7 +195,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
       d.posted ? "Posted " + new Date(d.posted).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : ""].filter(Boolean).join("\u00a0\u00a0 ");   // three spaces between parts, as across the site
     box.append(b, sp); $("order").replaceChildren(pic, box);
     const f = d.feedback;
-    if (f) { if (!rating) rating = f.rating; $("comment").value = f.comment || ""; $("share").checked = !!f.share; kept = (f.photos || []).slice(0, 3); }
+    rating = f ? f.rating : 5;
+    if (f) { $("comment").value = f.comment || ""; $("share").checked = !!f.share; kept = (f.photos || []).slice(0, 3); }
     drawStars(); drawPhotos(); count(); show("ask");
   }
   $("f").addEventListener("submit", async (e) => {
@@ -218,7 +220,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
     } catch (err) { say(err.message, true); }
     busy = false; $("send").disabled = false;
   });
-  $("again").addEventListener("click", (e) => { e.preventDefault(); drawStars(); drawPhotos(); say("You can come back to this link to change it."); show("ask"); window.scrollTo(0, 0); });
+  $("again").addEventListener("click", (e) => { e.preventDefault(); drawStars(); drawPhotos(); say(""); show("ask"); window.scrollTo(0, 0); });
   let current = {};
   if (!test && (!o || !k)) { oops("It's missing part of the address. Please use the link in your email."); return; }
   fetch(api).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Please try again in a little while."); current = j; fill(j); })
