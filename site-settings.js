@@ -29,6 +29,7 @@ export const EMAILS = [
   ["orderConfirmation", "Order confirmation", "customer", "When their payment goes through: their models, the total and where it's going", false],
   ["orderPosted", "Order on its way", "customer", "When you mark their order as posted on the Orders tab: the carrier and any tracking number", false],
   ["feedbackRequest", "How did we do?", "customer", "7 days after their order is posted (real orders on the live site, once each): asks for stars, a comment and photos on their own feedback page. Replies are on the Feedback tab", false],
+  ["feedbackNote", "New feedback", "you", "When a customer sends or changes their feedback: their stars, comment, whether it's OK to share, and their photos attached", false],
   ["contactMessage", "Contact message", "you", "When someone sends the contact form", true],
   ["contactReply", "We've got your message", "customer", "Straight after a contact message, to the person who wrote", false],
   ["welcome", "Newsletter welcome", "customer", "When someone new joins the mailing list", false],
@@ -69,6 +70,11 @@ export const EMAIL_WORDING = {
     ["subject", "Subject", "New order {order number}: {models count} — {total}", 200],
     ["heading", "Heading", "New order: {models count}, {total}", 200],
   ],
+  feedbackNote: [
+    ["subject", "Subject", "New feedback: {stars} from {name} ({order number})", 200],
+    ["heading", "Heading", "{first name} left feedback", 200],
+    ["footer", "Footer line", "Reply to this email to answer {first name}.", 600],
+  ],
   contactMessage: [
     ["subject", "Subject", "Contact: {topic} — {name}", 200],
     ["heading", "Heading", "Message from {name}", 200],
@@ -82,6 +88,7 @@ export const EMAIL_FILLS = {
   feedbackRequest: ["{first name}", "{order number}", "{models}"],
   contactReply: ["{first name}", "{topic}"],
   newOrder: ["{order number}", "{models count}", "{total}"],
+  feedbackNote: ["{name}", "{first name}", "{order number}", "{stars}"],
   contactMessage: ["{name}", "{first name}", "{topic}"],
 };
 /* The emails whose look and wording live in Resend, under Templates. */

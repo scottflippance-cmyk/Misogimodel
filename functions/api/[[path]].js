@@ -1054,7 +1054,7 @@ export async function verifyAccess(request, env, now = Date.now()) {
    to its copies or to anyone else), with "[Test]" in front of its subject. It goes whether the email is
    switched on or not, so you can look before you switch it on. The new order email can't be faked this
    way: a test order on Preview sends the real thing. */
-export const TESTABLE = ["orderConfirmation", "orderPosted", "feedbackRequest", "contactMessage", "contactReply", "welcome", "signupNote"];
+export const TESTABLE = ["orderConfirmation", "orderPosted", "feedbackRequest", "feedbackNote", "contactMessage", "contactReply", "welcome", "signupNote"];
 async function testEmail(env, origin, key) {
   if (!TESTABLE.includes(key)) return fail(400, key === "newOrder" ? "Place a test order on the Preview site to see this one." : "There's no email called that.");
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "Emails aren't set up on this site (RESEND_API_KEY and ORDER_EMAIL_TO).");
@@ -1078,6 +1078,9 @@ async function testEmail(env, origin, key) {
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },
               { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }] },
       words("feedbackRequest"));
+    ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
+  else if (key === "feedbackNote") { const m = feedbackNoteEmail({ name: "Sam Walker", email: "sam@example.com", number: "MM-AB12C", models: ["Matterhorn"], rating: 5,
+      comment: "It looks amazing on the shelf, the route really stands out. The frame text is spot on.", share: true, photos: 0, attached: 0, changed: false, link: origin + "/admin/#feedback" }, words("feedbackNote"));
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
   else if (key === "contactMessage") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactMessageEmail(sample, words("contactMessage"))) })).ok;
   else if (key === "contactReply") ok = (await resendPost(env, { from: contactFrom, ...to, ...tag(contactReplyEmail(sample, words("contactReply"))) })).ok;
@@ -1303,10 +1306,56 @@ async function feedbackRoute(request, env, url, m, parts, wait) {
     const fresh = (await readJSON(env, orderKey(id))) || o;
     fresh.feedback = { asked: was.asked || null, rating, comment, share, photos: [...kept, ...added], at: was.at || now, updated: now, seen: false };
     await writeJSON(env, orderKey(id), fresh);
-    const job = later(wait, syncSheet(env, id)); if (job) await job;
+    const job = later(wait, Promise.all([syncSheet(env, id), feedbackNote(env, url.origin, fresh, !!was.rating).catch(() => {})])); if (job) await job;
     return json({ ok: true, rating, photos: fresh.feedback.photos.length, share });
   }
   return fail(405, "Not allowed.");
+}
+/* (17 Dec) "New feedback", to you only: who, which order, the stars, their comment, OK to share or Private,
+   and their photos attached (up to 3, within 15 MB all together; any left out are on the Feedback tab).
+   Sent when a customer sends their feedback, and again (marked "changed") if they change it. Reply goes
+   to the customer. */
+export function feedbackNoteEmail(f, words) {
+  // f: { name, email, number, models: [names], rating, comment, share, photos: count, changed, link }
+  const W = words || emailWords({}, "feedbackNote"), first = String(f.name || "").split(" ")[0] || "A customer";
+  const stars = "★".repeat(f.rating) + "☆".repeat(5 - f.rating);
+  const V = { name: f.name || "A customer", "first name": first, "order number": f.number, stars };
+  const F = MAIL_FONT, ok = f.share;
+  const body = `<p style="margin:0 0 16px;font:400 30px/34px Arial,sans-serif;letter-spacing:3px;color:#E4572E">${"&#9733;".repeat(f.rating)}<span style="color:#DDD7CC">${"&#9733;".repeat(5 - f.rating)}</span>
+<span style="font:700 15px/20px ${F};letter-spacing:0;color:${MAIL_INK};vertical-align:middle;padding-left:8px">${f.rating} out of 5</span></p>`
+    + mailTwo(mailLabel("From") + esc(f.name || "A customer") + (f.email ? "<br>" + mailMuted(esc(f.email)) : ""),
+              mailLabel("Order") + esc(f.number) + (f.models && f.models.length ? "<br>" + mailMuted(esc(f.models.join(", "))) : ""))
+    + `<p style="margin:12px 0 18px"><span style="display:inline-block;padding:4px 10px;border-radius:999px;font:700 13px/18px ${F};background:${ok ? "#E6F4EA" : "#F1EFEA"};color:${ok ? "#1E7B3A" : "#5B6470"}">${ok ? "OK to share" : "Private: not to be shared"}</span></p>`
+    + (f.comment ? mailLabel("Their comment") + msgBox(f.comment) : `<p style="margin:14px 0 0;font:400 15px/22px ${F};color:${MAIL_MUTED}">No comment, just stars.</p>`)
+    + `<p style="margin:14px 0 0;font:400 14px/21px ${F};color:${MAIL_MUTED}">${f.photos ? f.photos + (f.photos === 1 ? " photo" : " photos") + (f.attached < f.photos ? ", " + f.attached + " attached (the rest are on the Feedback tab)" : ", attached") : "No photos"}</p>`
+    + (f.link ? `<p style="margin:18px 0 0;text-align:right"><a href="${esc(f.link)}" style="display:inline-block;padding:9px 14px;border-radius:8px;background:${MAIL_TONES.you.band};color:#ffffff;font:700 14px/18px ${F};text-decoration:none">Open the Feedback tab</a></p>` : "");
+  return { subject: (f.changed ? "Changed: " : "") + fillText(W.subject, V).replace(/\s+/g, " "),
+    html: cardEmail({ tone: "you", kicker: f.changed ? "Feedback changed" : "New feedback", date: esc(mailDate()), title: fillHtml(W.heading, V), body,
+      footer: fillHtml(W.footer, V) + "<br><br>" + YOU_FOOT }),
+    text: [(f.changed ? "Feedback changed: " : "New feedback: ") + stars + " " + f.rating + "/5", "From: " + (f.name || "A customer") + (f.email ? " <" + f.email + ">" : ""),
+      "Order: " + f.number + (f.models && f.models.length ? " (" + f.models.join(", ") + ")" : ""), ok ? "OK to share" : "Private: not to be shared", "",
+      f.comment || "No comment, just stars.", "", f.photos ? f.photos + (f.photos === 1 ? " photo" : " photos") : "No photos", ...(f.link ? ["", "Feedback tab: " + f.link] : [])].join("\n") };
+}
+const NOTE_ATTACH_BUDGET = 15 * 1024 * 1024;
+async function feedbackNote(env, origin, o, changed) {
+  if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return;
+  const settings = await loadSettings(env, siteOf(origin)), set = emailSetting(settings, "feedbackNote");
+  if (!set.on) return;
+  const f = o.feedback, attachments = [];
+  let budget = NOTE_ATTACH_BUDGET;
+  for (const [i, ph] of (f.photos || []).entries()) {
+    const obj = await env.ORDERS.get(photoKey(o.id, ph.id)).catch(() => null); if (!obj) continue;
+    const b = new Uint8Array(await obj.arrayBuffer()); if (b.length > budget) continue; budget -= b.length;
+    let bin = ""; for (let j = 0; j < b.length; j += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(j, j + 0x8000));
+    attachments.push({ filename: (o.number || o.id.slice(0, 8)) + "-photo-" + (i + 1) + ".jpg", content: btoa(bin) });
+  }
+  const email = String((o.customer && o.customer.email) || "").trim();
+  const m = feedbackNoteEmail({ name: String((o.customer && o.customer.name) || (o.shipTo && o.shipTo.name) || "").slice(0, 80), email: EMAIL.test(email.toLowerCase()) ? email : "",
+    number: o.number || o.id.slice(0, 8), models: o.items.map((x, i) => (o.names && o.names[i]) || "Model " + (i + 1)).slice(0, 6), rating: f.rating, comment: f.comment, share: f.share,
+    photos: (f.photos || []).length, attached: attachments.length, changed, link: origin + "/admin/#feedback" }, emailWords(settings, "feedbackNote"));
+  const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [env.ORDER_EMAIL_TO], ...copies(set, true),
+    ...(EMAIL.test(email.toLowerCase()) ? { reply_to: email } : {}), subject: m.subject, html: m.html, text: m.text, ...(attachments.length ? { attachments } : {}) });
+  if (!r.ok) console.log("email: the new feedback note wasn't sent, Resend said " + r.status);
 }
 async function photoResponse(env, id, pid) {
   const obj = await env.ORDERS.get(photoKey(id, pid));
