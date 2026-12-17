@@ -10111,7 +10111,10 @@ const printBaseColour = () => (printCols.on ? printCols.colours[0] : PLAIN_GROUN
    view shows, without its shading, snow or shine. */
 async function printPaint(data, W) {
   const px = Math.round(clamp(W * 4, 400, 2000)), mm = px / W;
-  const cv = document.createElement("canvas"); cv.width = cv.height = px;
+  /* (17 Dec) An offscreen canvas where the browser has one: the print file is also made in a background
+     worker (studio/print-worker.js), which has only those, and a page canvas clips the edge of each map
+     tile very slightly differently. This way the file is the same wherever it's made. */
+  const cv = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(px, px) : document.createElement("canvas"); cv.width = cv.height = px;
   const g = cv.getContext("2d", { willReadFrequently: true });
   g.fillStyle = printBaseColour(); g.fillRect(0, 0, px, px);
   if (printCols.on) {                               // Solid has nothing on top but its own colour
@@ -10926,11 +10929,119 @@ async function sendJSON(url, opts) {
    nothing about the design has changed since; otherwise it's made again, as before. */
 let prebuilt = null;
 const buildSig = () => JSON.stringify([collectState(), $("stlRoute").checked, $("stlFrame").checked, $("show3dTrees").checked]);
+/* (17 Dec, ID117) The print file is made in a background worker (studio/print-worker.js) whenever the
+   browser can: the worker is handed this page's own code once, and a snapshot of the design for each
+   file, so the page never freezes while the file is made and the design can go on changing meanwhile.
+   If the worker can't be started, or fails, the file is made here on the page as before. */
+const PW = { w: null, ready: null, state: "unknown", seq: 0, jobs: new Map(), values: null };
+function studioBase() {
+  const v = new URL(window.MANIFOLD_FROM || (location.protocol === "file:" ? "vendor/" : "/studio/vendor/"), document.baseURI);
+  return new URL("../", v).href;
+}
+function printWorker() {
+  if (PW.ready) return PW.ready;
+  PW.ready = (async () => {
+    if (typeof Worker !== "function" || typeof OffscreenCanvas !== "function" || typeof createImageBitmap !== "function") throw new Error("no background workers here");
+    const base = studioBase();
+    const code = await (await fetch(new URL("print-worker.js", base))).text();
+    PW.w = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+    PW.w.onmessage = (e) => { const j = PW.jobs.get(e.data.id); if (!j) return;
+      if (e.data.progress != null) return; PW.jobs.delete(e.data.id); e.data.error ? j.no(new Error(e.data.error)) : j.ok(e.data); };
+    PW.w.onerror = (e) => { for (const j of PW.jobs.values()) j.no(new Error(e.message || "the worker stopped")); PW.jobs.clear(); };
+    const script = [...document.scripts].filter((x) => !x.src && x.textContent.includes("function buildPrintFile(")).map((x) => x.textContent)[0];
+    const fontsCss = (document.querySelector('link[href*="fonts.googleapis.com/css2"]') || {}).href;
+    const threeUrl = (document.querySelector('script[src*="three"]') || {}).src || "";
+    if (!script || !fontsCss) throw new Error("the studio's code or fonts weren't found");
+    const r = await pwAsk({ type: "setup", script, base, fontsCss, threeUrl }, 60000);
+    PW.values = r.values; PW.state = "ok";
+    return PW.w;
+  })();
+  PW.ready.catch((err) => { PW.state = "failed"; console.warn("print worker: making print files on the page instead (" + err.message + ")"); try { PW.w && PW.w.terminate(); } catch (e) {} });
+  return PW.ready;
+}
+function pwAsk(msg, ms) {
+  const id = ++PW.seq;
+  return new Promise((ok, no) => {
+    const t = setTimeout(() => { PW.jobs.delete(id); no(new Error("the worker took too long")); }, ms || 180000);
+    PW.jobs.set(id, { ok: (v) => { clearTimeout(t); ok(v); }, no: (e) => { clearTimeout(t); no(e); } });
+    PW.w.postMessage({ ...msg, id });
+  });
+}
+// a copy of a value the worker can be sent: drawings as pictures; the page's own objects (map, 3D view) left out
+// big drawings kept on the terrain to save redrawing: the worker draws its own rather than be sent them
+const PW_REDRAW = new Set(["_surfaceCache", "_shadeCache", "_reliefCache"]);
+const PW_SKIP = new Set(["three", "map", "PW", "prebuilt", "finishing", "idle", "manifoldLib", "vtCache", "tileDB",
+  "lastStl", "grainSheets"]);                      // the last file made, and a cache of drawings: the worker makes its own
+function pwCopy(v, memo, jobs) {
+  if (v === null || typeof v !== "object") return typeof v === "function" || typeof v === "symbol" ? undefined : v;
+  if (memo.has(v)) return memo.get(v);
+  if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer || v instanceof Date || v instanceof RegExp || v instanceof Blob || v instanceof ImageBitmap) { memo.set(v, v); return v; }
+  if ((typeof HTMLCanvasElement === "function" && v instanceof HTMLCanvasElement) || v instanceof OffscreenCanvas) {
+    const out = { __canvas: null, w: v.width, h: v.height }; memo.set(v, out);
+    // its pixels exactly as they are (a picture would round the soft edges a little differently)
+    if (v.width && v.height) { try { out.__canvas = v.getContext("2d").getImageData(0, 0, v.width, v.height); } catch (e) { /* a WebGL canvas: left blank */ } }
+    return out;
+  }
+  if (v instanceof Map) { const m = new Map(); memo.set(v, m); for (const [k, x] of v) { const c = pwCopy(x, memo, jobs); if (c !== undefined) m.set(k, c); } return m; }
+  if (v instanceof Set) { const m = new Set(); memo.set(v, m); for (const x of v) { const c = pwCopy(x, memo, jobs); if (c !== undefined) m.add(c); } return m; }
+  const proto = Object.getPrototypeOf(v);
+  if (Array.isArray(v)) { const a = new Array(v.length); memo.set(v, a); for (let i = 0; i < v.length; i++) a[i] = pwCopy(v[i], memo, jobs); return a; }
+  if (proto !== Object.prototype && proto !== null) { memo.set(v, undefined); return undefined; }   // a Leaflet layer, a Three.js object, a promise
+  // an area (makeArea) carries its own toUV and fromUV: the worker makes it again from its numbers
+  const o = typeof v.toUV === "function" && typeof v.fromUV === "function" ? { __area: [v.lat, v.lng, v.size, v.rot] } : {}; memo.set(v, o);
+  for (const k of Object.keys(v)) { if (PW_REDRAW.has(k)) continue; const c = pwCopy(v[k], memo, jobs); if (c !== undefined) o[k] = c; }
+  return o;
+}
+// what the worker needs, read now, so a change made a moment later can't creep into this file
+function pwSnapshot() {
+  const memo = new Map(), jobs = [], snap = {};     // all of it every time (the terrain too: it can change in place)
+  for (const n of PW.values || []) {
+    if (PW_SKIP.has(n)) continue;
+    let v; try { v = (0, eval)(n); } catch (e) { continue; }
+    const c = pwCopy(v, memo, jobs); if (c !== undefined) snap[n] = c;
+  }
+  const geom = {}; for (const [k, v] of Object.entries(three.geom)) if (typeof v !== "function" && k !== "data") geom[k] = pwCopy(v, memo, jobs);
+  snap.__geom = geom; snap.__trees = pwCopy(three.treeList || [], memo, jobs);
+  const controls = {};
+  for (const el of document.querySelectorAll("[id]")) {
+    const tag = el.tagName;
+    controls[el.id] = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" ? { checked: !!el.checked, value: el.value, disabled: !!el.disabled, hidden: !!el.hidden }
+      : { hidden: !!el.hidden, textContent: el.childElementCount ? "" : (el.textContent || "").slice(0, 300) };
+  }
+  const tiles = {}, tileJobs = [];
+  for (const [k, p] of vtCache) tileJobs.push(Promise.resolve(p).then((t) => { const c = pwCopy(t, memo, jobs); if (c !== undefined) tiles[k] = c; }).catch(() => {}));
+  const fontsNeeded = [...Object.keys(FONTS).map((k) => fontCSS(k, 40)), backFont(800, 40), backFont(400, 40)];
+  return Promise.all(tileJobs).then(() => Promise.all(jobs)).then(() => ({ snap, controls, tiles, fontsNeeded, three: true }));
+}
+/* The print file for the design as it is right now: in the worker if it can, else here. */
+function makePrintFile(opts) {
+  if (!current || !three || !three.geom) return Promise.resolve(null);
+  if (PW.state === "failed" || window.__noPrintWorker) return buildPrintFile(opts);
+  const sig = buildSig(), data = current;
+  const snapP = PW.state === "ok" ? pwSnapshot() : null;          // read straight away if the worker's ready
+  const onPage = (why) => {                                          // no worker, or it failed: made here, as before
+    PW.fallbacks = (PW.fallbacks || 0) + 1; PW.lastFallback = String(why && why.message || why);
+    if (buildSig() !== sig || current !== data) throw new Error("the design changed meanwhile: please add it again");
+    console.warn("print worker: made on the page instead (" + PW.lastFallback.split("\n")[0] + ")");
+    return buildPrintFile(opts);
+  };
+  return printWorker().then(async () => {
+    try {
+      const parts = await (snapP || pwSnapshot());
+      if (!snapP && (buildSig() !== sig || current !== data)) throw new Error("the design changed while the worker was starting");
+      return (await pwAsk({ type: "build", opts: { format: "3mf", quiet: true }, ...parts })).file;
+    } catch (err) { return onPage(err); }
+  }, onPage);
+}
 function startPrebuild() {
   if (!current || !three || !three.geom) return;
   const sig = buildSig();
   if (prebuilt && prebuilt.sig === sig && prebuilt.data === current) return;      // already made, or on its way
-  const after = prebuilt ? prebuilt.file.catch(() => null) : Promise.resolve();   // one at a time
+  if (PW.state === "ok" || PW.state === "unknown" && !window.__noPrintWorker) {   // the worker copies the design now: no waiting for the last one
+    const file = makePrintFile({ format: "3mf", quiet: true }); file.catch(() => { /* made again when added */ });
+    prebuilt = { sig, data: current, file }; return;
+  }
+  const after = prebuilt ? prebuilt.file.catch(() => null) : Promise.resolve();   // on the page: one at a time
   const file = after.then(() => buildPrintFile({ format: "3mf", quiet: true }));
   file.catch(() => { /* made again when added */ });
   prebuilt = { sig, data: current, file };
@@ -10939,15 +11050,17 @@ async function printFileForCart() {
   const sig = buildSig(), pre = prebuilt;
   if (pre && pre.sig === sig && pre.data === current) {
     try { const f = await pre.file; if (f) return f; } catch (e) { /* made again below */ }
-  } else if (pre) { try { await pre.file; } catch (e) { /* not needed */ } }      // let it finish first: one build at a time
-  return buildPrintFile({ format: "3mf" });
+  } else if (pre && PW.state !== "ok") { try { await pre.file; } catch (e) { /* not needed */ } }      // on the page: one build at a time
+  return makePrintFile({ format: "3mf" });
 }
 /* (17 Dec) Add to basket goes in at once. The model is saved on the server with its design and link, the
    basket gets it straight away (marked pending), and the pop-up says it's in. Its print file then
    finishes behind the scenes (usually already made: see the idle build below) and is uploaded with its
-   picture, and the basket entry stops being pending. Until then the design is locked (the panel is
-   covered), so the file is made from exactly what was added; "View basket" waits for it, and leaving
-   the page asks first. If it fails, the model comes out of the basket again and they're told. */
+   picture, and the basket entry stops being pending. In the background worker the design is copied the
+   moment it's added, so they can carry on designing at once; where there's no worker the file is made
+   on the page, and the design is locked (the panel covered) until it's done, so the file matches what
+   was added. "View basket" waits for it, and leaving the page asks first. If it fails, the model comes
+   out of the basket again and they're told. */
 let finishing = null;
 function lockDesign(on) {
   const g = $("saving"), panel = $("panelView");
@@ -11004,9 +11117,10 @@ async function addToCart() {
 }
 // the print file and picture, behind the scenes, for a model already in the basket
 async function finishItem(P, made, big, before) {
-  lockDesign(true);
+  const fileP = printFileForCart();                     // a 3MF: each colour its own part; the worker copies the design straight away
+  if (PW.state !== "ok") lockDesign(true);              // made on the page: the design waits, so the file matches what was added
   try {
-    const file = await printFileForCart();             // a 3MF: each colour its own part (an STL can't carry colour), usually made already
+    const file = await fileP;
     if (!file) throw new Error("there's no model to print");
     const zip = await zipFile([{ name: file.name, data: new Uint8Array(await file.blob.arrayBuffer()) }]);
     const q = "?token=" + encodeURIComponent(made.token), base = siteOrigin() + "/api/items/" + made.id;
@@ -11032,11 +11146,14 @@ $("odCart").addEventListener("click", async (e) => {
   try { await finishing; location.href = a.href; } catch (err) { /* told already */ }
   finally { a.textContent = label; a.removeAttribute("aria-disabled"); }
 });
-/* (17 Dec) The print file is also made quietly in the background once the design has stayed the same
-   for 3 seconds with nothing else going on, so it's usually ready before Your model is even opened. Any
-   change makes it start again later; a file made from an older design is never used. */
+/* (17 Dec) The print file is also made quietly in the background worker once the design has stayed the
+   same for 3 seconds with nothing else going on, so it's usually ready before Your model is even opened.
+   Any change makes it start again later; a file made from an older design is never used. Only in the
+   worker: on the page it would freeze the studio while it ran. */
 let idle = { sig: "", data: null, since: 0 };
+setTimeout(function warm() { if (current && three && three.geom && !window.__noPrintWorker) printWorker().catch(() => {}); else setTimeout(warm, 2000); }, 3000);
 setInterval(() => {
+  if (PW.state !== "ok") return;                      // on the page this would freeze the studio: only in the worker
   if (document.hidden || finishing || !current || !three || !three.geom || window.__busy > 0 || $("panelView").hidden) return;
   let sig; try { sig = buildSig(); } catch (e) { return; }
   if (sig !== idle.sig || idle.data !== current) { idle = { sig, data: current, since: Date.now() }; return; }
