@@ -59,6 +59,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
 .tick input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:#E4572E;padding:0}
 .small{font-size:13px;color:#5B6470;font-weight:400}
 .count{font-size:12px;color:#5B6470;font-weight:400;text-align:right}
+/* (17 Dec) the share tick beside Send; the form closer to the order */
+main #f{margin-top:16px}
+.send{flex-wrap:nowrap}.send .tick{flex:1;min-width:0;font-size:13px}.send .msg{flex-basis:100%}
+#f .send{flex-wrap:wrap}#f .send .cta{flex:none}#f .send .tick{flex:1 1 260px}
 .thanks{margin-top:32px;padding:28px;border-radius:20px;background:#F5F5F7;text-align:center}
 .thanks .big{font-size:40px;color:#E4572E;letter-spacing:4px;font-family:Arial,sans-serif}
 .thanks .big i{color:#D9DEE4;font-style:normal}
@@ -111,12 +115,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
 <label><span>What did you think? <span class="opt">(optional)</span></span>
 <textarea name="comment" id="comment" maxlength="2000" placeholder="What you liked, where it lives now, anything we could do better"></textarea>
 <span class="count" id="count"></span></label>
-<div style="display:grid;gap:8px"><span style="font-size:14px;font-weight:600">Photos of your model <span class="opt" style="font-weight:400;color:#5B6470">(optional, up to 3)</span></span>
+<div style="display:grid;gap:8px"><span style="font-size:14px;font-weight:600">Photos of your model <span class="opt" style="font-weight:400;color:#5B6470">(optional)</span></span>
 <div class="photos" id="photos"></div>
 <input type="file" id="file" accept="image/*" multiple hidden>
 </div>
+<div class="send"><button class="cta" type="submit" id="send">Send my feedback</button>
 <label class="tick"><input type="checkbox" id="share" checked><span>You can share my comment and photos on the misogimodel website and social media, with my first name only.</span></label>
-<div class="send"><button class="cta" type="submit" id="send">Send my feedback</button><p class="msg" id="msg" role="status" aria-live="polite"></p></div>
+<p class="msg" id="msg" role="status" aria-live="polite"></p></div>
 </form>
 </div>
 <div id="done" class="thanks" hidden>
