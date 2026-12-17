@@ -115,7 +115,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
 <div class="photos" id="photos"></div>
 <input type="file" id="file" accept="image/*" multiple hidden>
 <span class="small">Any photo from your phone or camera. We make it smaller and remove where it was taken before it's sent.</span></div>
-<label class="tick"><input type="checkbox" id="share"><span>You can share my comment and photos on the misogimodel website and social media, with my first name only.</span></label>
+<label class="tick"><input type="checkbox" id="share" checked><span>You can share my comment and photos on the misogimodel website and social media, with my first name only.</span></label>
 <div class="send"><button class="cta" type="submit" id="send">Send my feedback</button><p class="msg" id="msg" role="status" aria-live="polite">You can come back to this link to change it.</p></div>
 </form>
 </div>
@@ -130,7 +130,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#E4572E;box-sh
 <script>
 /* (17 Dec, ID107) "How did we do?": the page the email's stars open. The link carries the order and its
    signature (?o=…&k=…), and the star tapped (&stars=4). It shows the order, the stars (changeable), a
-   comment box, up to 3 photos and the OK-to-share tick (unticked to start), and sends them to
+   comment box, up to 3 photos and the OK-to-share tick (ticked to start, 17 Dec; they can untick it), and sends them to
    /api/feedback. Photos are redrawn here as JPEGs no wider than 2000 px, which also leaves behind where
    they were taken. ?test=1 is the admin page's test email: the page works, but nothing is saved. */
 (function () {

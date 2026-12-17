@@ -1226,7 +1226,7 @@ export function feedbackEmail(o, words) {
    Each order has its own private feedback link (/feedback/?o=<order>&k=<signature>), so only the person
    emailed can leave feedback on it, and they can come back to the same link to change it. A reply is kept
    on the order: { asked, rating 1-5, comment, share (OK to share their comment and photos, first name only;
-   unticked to start), photos: [{ id, bytes }], at, updated, seen }. Photos are made into JPEGs on their
+   ticked to start on the page, 17 Dec; only a clear "yes" counts), photos: [{ id, bytes }], at, updated, seen }. Photos are made into JPEGs on their
    phone or computer (which also drops where they were taken) and kept privately under feedback/<order>/. */
 const feedbackSig = (env, id) => hmac(env.ORDER_SECRET, id + ":feedback");
 export async function feedbackLink(env, origin, id) { return origin + "/feedback/?o=" + id + "&k=" + await feedbackSig(env, id); }
