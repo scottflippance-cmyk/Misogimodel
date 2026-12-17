@@ -310,6 +310,14 @@ body:not(.none) #sizeSeg button[aria-pressed="true"], body:not(.none) #sizeSeg b
 body:not(.none) #sizeSeg button small{font-weight:400; font-size:11px; color:var(--muted)}
 body:not(.none) #sizeSeg button small.tiles{font-size:10.5px}
 #panelView{scroll-padding-bottom:180px}
+/* (17 Dec) While a model just added to the basket is still being saved, its design can't change (the
+   print file is being made from it): the panel is covered, with a note, for the few seconds it takes. */
+#saving{position:fixed;z-index:40;display:flex;align-items:flex-start;justify-content:center;padding:28px 18px;background:rgba(255,255,255,.82);
+  -webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px);font:600 14px/1.45 Inter,system-ui,sans-serif;color:var(--ink,#0B0E12);text-align:center;cursor:progress}
+#saving[hidden]{display:none}
+#saving span{display:inline-flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#fff;box-shadow:0 2px 14px rgba(11,14,18,.12)}
+#saving i{width:14px;height:14px;border-radius:50%;border:2px solid #E4572E;border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
 /* Paint your own: the button in Colours, and the bar over the model */
 .paint-open{display:flex; align-items:center; gap:12px; width:100%; margin:10px 0 0; padding:10px 12px; border:2px solid transparent; border-radius:12px; background:var(--panel-2); font:inherit; text-align:left; color:var(--text); cursor:pointer}
 .paint-open[hidden]{display:none}
@@ -1745,6 +1753,7 @@ body.mode-view #mapTools{display:none !important}     /* on the model they'd onl
     </div>
   </div>
 </div>
+<div id="saving" hidden role="status" aria-live="polite"><span><i aria-hidden="true"></i>Saving your model to your basket…</span></div>
 <div id="confirmDlg" hidden role="alertdialog" aria-modal="true" aria-labelledby="cfText">
   <div class="box">
     <p id="cfText"></p>
@@ -10933,34 +10942,43 @@ async function printFileForCart() {
   } else if (pre) { try { await pre.file; } catch (e) { /* not needed */ } }      // let it finish first: one build at a time
   return buildPrintFile({ format: "3mf" });
 }
+/* (17 Dec) Add to basket goes in at once. The model is saved on the server with its design and link, the
+   basket gets it straight away (marked pending), and the pop-up says it's in. Its print file then
+   finishes behind the scenes (usually already made: see the idle build below) and is uploaded with its
+   picture, and the basket entry stops being pending. Until then the design is locked (the panel is
+   covered), so the file is made from exactly what was added; "View basket" waits for it, and leaving
+   the page asks first. If it fails, the model comes out of the basket again and they're told. */
+let finishing = null;
+function lockDesign(on) {
+  const g = $("saving"), panel = $("panelView");
+  if (on && panel && !panel.hidden) { const r = panel.getBoundingClientRect(); Object.assign(g.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
+  g.hidden = !on; $("buyBtn").disabled = !!on;
+  if (panel) panel.inert = !!on;
+}
+window.addEventListener("resize", () => { if (finishing) lockDesign(true); });
+window.addEventListener("beforeunload", (e) => { if (finishing) { e.preventDefault(); e.returnValue = ""; } });
 async function addToCart() {
   const say = (t, bad) => { $("odMsg").textContent = t; $("odMsg").classList.toggle("bad", !!bad); };
+  if (finishing) { say("Just a moment: your last model is still being saved."); try { await finishing; } catch (e) { /* told already */ } }
   $("odPay").disabled = true;
   try {
     const P = await pricingModule();
     const cart = P.readCart();
     if (cart.items.length >= P.PRICING.maxItems) throw new Error("your basket is full (" + P.PRICING.maxItems + " models at most)");
-    say("Packing up your mountain…");
+    if (!current || !three || !three.geom) throw new Error("there's no model to print yet");
+    say("Adding to your basket…");
     const st = collectState();
-    const file = await printFileForCart();             // a 3MF: each colour its own part (an STL can't carry colour), usually made already
-    if (!file) throw new Error("there's no model to print yet");
-    const zip = await zipFile([{ name: file.name, data: new Uint8Array(await file.blob.arrayBuffer()) }]);
     const big = $("odImg").src && $("odImg").src.startsWith("data:") ? $("odImg").src : "";
-    const pic = big ? await (await fetch(big)).blob() : null;
     let link = "";
     try { link = siteOrigin() + "/studio/#design=" + await encodeDesign(st); } catch (e) { /* it still goes in */ }
-    say("Saving your model…");
     const made = await sendJSON(siteOrigin() + "/api/items", { method: "POST", headers: { "content-type": "application/json" },
                                                 body: JSON.stringify({ design: st, link }) });
-    const q = "?token=" + encodeURIComponent(made.token), base = siteOrigin() + "/api/items/" + made.id;
-    say("Sending the model to the workshop…");
-    await sendJSON(base + "/model" + q, { method: "PUT", headers: { "content-type": "application/zip" }, body: zip });
-    if (pic) await sendJSON(base + "/preview" + q, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: pic });
     const fresh = P.readCart();                       // read again: another tab may have changed it meanwhile
     const entry = { id: made.id, token: made.token, name: st.sel.name || "Your place", item: P.itemFromDesign(st),
                     facts: orderFacts(st), picture: await shrinkPicture(big), link, added: Date.now(),
-                    inspired: stillInspired(st) };       // the basket calls the rest Custom Model 1, 2…
-    const at = editingId ? fresh.items.findIndex((x) => x.id === editingId) : -1;
+                    inspired: stillInspired(st), pending: true };   // the basket calls the rest Custom Model 1, 2…
+    const was = editingId, at = was ? fresh.items.findIndex((x) => x.id === was) : -1;
+    const before = at >= 0 ? fresh.items[at] : null;
     if (at >= 0) fresh.items[at] = entry; else fresh.items.push(entry);   // edited from the basket: it takes the original's place
     const replaced = at >= 0;
     if (!P.writeCart(fresh)) throw new Error("this browser wouldn't let us save your basket");
@@ -10972,6 +10990,8 @@ async function addToCart() {
       try { const u = new URL(location.href); u.searchParams.set("edit", made.id); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* a file has no history */ }
     }
     $("odCart").focus();
+    finishing = finishItem(P, made, big, before);
+    finishing.catch(() => {});
   } catch (err) {
     console.error(err);
     if (err.status === 409 && err.data && Array.isArray(err.data.unavailable)) {
@@ -10982,6 +11002,46 @@ async function addToCart() {
     } else say("Sorry, that didn't go through: " + err.message + ". Please try again.", true);
   } finally { $("odPay").disabled = false; }
 }
+// the print file and picture, behind the scenes, for a model already in the basket
+async function finishItem(P, made, big, before) {
+  lockDesign(true);
+  try {
+    const file = await printFileForCart();             // a 3MF: each colour its own part (an STL can't carry colour), usually made already
+    if (!file) throw new Error("there's no model to print");
+    const zip = await zipFile([{ name: file.name, data: new Uint8Array(await file.blob.arrayBuffer()) }]);
+    const q = "?token=" + encodeURIComponent(made.token), base = siteOrigin() + "/api/items/" + made.id;
+    await sendJSON(base + "/model" + q, { method: "PUT", headers: { "content-type": "application/zip" }, body: zip });
+    if (big) { try { const pic = await (await fetch(big)).blob(); await sendJSON(base + "/preview" + q, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: pic }); } catch (e) { /* the picture is a nicety */ } }
+    const c = P.readCart(), it = c.items.find((x) => x.id === made.id);
+    if (it) { delete it.pending; P.writeCart(c); }
+  } catch (err) {
+    console.error(err);
+    const c = P.readCart(), i = c.items.findIndex((x) => x.id === made.id);
+    if (i >= 0) { if (before) c.items[i] = before; else c.items.splice(i, 1); P.writeCart(c); }   // an edited one goes back to how it was
+    toast("Sorry, your model couldn't be saved to your basket (" + err.message + "). Please add it again.", true);
+    if (!$("orderDlg").hidden) { $("odBefore").hidden = false; $("odAfter").hidden = true; $("odTitle").textContent = "Your model";
+      $("odMsg").textContent = "Sorry, that didn't go through: " + err.message + ". Please try again."; $("odMsg").classList.add("bad"); }
+    throw err;
+  } finally { finishing = null; lockDesign(false); }
+}
+// View basket waits for the model to finish saving, then goes
+$("odCart").addEventListener("click", async (e) => {
+  if (!finishing) return;
+  e.preventDefault();
+  const a = $("odCart"), label = a.textContent; a.textContent = "Finishing your model…"; a.setAttribute("aria-disabled", "true");
+  try { await finishing; location.href = a.href; } catch (err) { /* told already */ }
+  finally { a.textContent = label; a.removeAttribute("aria-disabled"); }
+});
+/* (17 Dec) The print file is also made quietly in the background once the design has stayed the same
+   for 3 seconds with nothing else going on, so it's usually ready before Your model is even opened. Any
+   change makes it start again later; a file made from an older design is never used. */
+let idle = { sig: "", data: null, since: 0 };
+setInterval(() => {
+  if (document.hidden || finishing || !current || !three || !three.geom || window.__busy > 0 || $("panelView").hidden) return;
+  let sig; try { sig = buildSig(); } catch (e) { return; }
+  if (sig !== idle.sig || idle.data !== current) { idle = { sig, data: current, since: Date.now() }; return; }
+  if (Date.now() - idle.since >= 3000 && !(prebuilt && prebuilt.sig === sig && prebuilt.data === current)) startPrebuild();
+}, 1000);
 $("buyBtn").addEventListener("click", openOrder);
 $("odClose").addEventListener("click", closeOrder);
 $("odKeep").addEventListener("click", closeOrder);
