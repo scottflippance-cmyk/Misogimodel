@@ -496,7 +496,7 @@ export function looseParts(f) {
    so each has its own status as it is printed. Every add-on is a column of its own. ---- */
 export const SHEET_COLUMNS = ["Order", "Model", "Date", "Site", "Payment", "Customer", "Email", "Phone",
   "Model name", "Size", "Shape", "Frame", "Frame text", "Route", "Icons", "Colours",
-  "Model price", "Delivery", "Order total", "Address", "Updates", "Print file", "Studio link", "Status", "Posted", "Carrier", "Tracking no.", "Feedback", "Notes"];
+  "Model price", "Delivery", "Order total", "Address", "Updates", "Print file", "Studio link", "Status", "Posted", "Carrier", "Tracking no.", "Feedback", "OK to share", "Notes"];
 // the preview branch (preview.misogimodel.pages.dev) and Cloudflare's per-upload addresses are a
 // label in front of the site's own pages.dev name; misogimodel.com and misogimodel.pages.dev are live
 export const siteOf = (origin) => { let h = ""; try { h = new URL(origin).hostname; } catch (e) {}
@@ -592,9 +592,23 @@ export const STEPS = [["toprint", "To print"], ["printing", "Printing"], ["print
 const stepName = (k) => (STEPS.find((x) => x[0] === k) || STEPS[0])[1];
 export const stepOf = (o) => o.posted ? "posted" : STEPS.some((x) => x[0] === o.step && x[0] !== "posted") ? o.step : "toprint";
 function sheetFields(o) {
-  const ps = o.posted || {}, fb = o.feedback || {};
+  const ps = o.posted || {};
   return { "Status": stepName(stepOf(o)), "Posted": ps.at ? ps.at.slice(0, 10) : "", "Carrier": ps.name || "", "Tracking no.": ps.number || "",
-           "Feedback": fb.rating ? "★".repeat(fb.rating) + " " + fb.rating : "" };
+           ...feedbackCells(o.feedback) };
+}
+/* (17 Dec) The sheet's Feedback column: the stars and how many photos, then the comment in quotes
+   (cut at 300 characters); "Asked 21 Dec, no reply yet" before a reply. "OK to share" is a column of
+   its own (Yes or No), so the sheet can be filtered on it. No middle dots: three spaces between parts. */
+export function feedbackCells(fb) {
+  fb = fb || {};
+  if (fb.rating) {
+    const r = Math.max(1, Math.min(5, fb.rating | 0)), n = (fb.photos || []).length, c = String(fb.comment || "").replace(/\s+/g, " ").trim();
+    return { "Feedback": "★".repeat(r) + "☆".repeat(5 - r) + " " + r + "/5" + (n ? "   " + n + (n === 1 ? " photo" : " photos") : "")
+                         + (c ? "\n\u201c" + (c.length > 300 ? c.slice(0, 299).trimEnd() + "…" : c) + "\u201d" : ""),
+             "OK to share": fb.share ? "Yes" : "No" };
+  }
+  if (fb.asked) return { "Feedback": "Asked " + new Date(fb.asked).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }) + ", no reply yet", "OK to share": "" };
+  return { "Feedback": "", "OK to share": "" };
 }
 
 /* ---- paid: one email, every model, each with its print file ---- */
@@ -711,7 +725,7 @@ async function webhook(request, env) {
     if (rec) { rec.status = "paid"; rec.order = id; await writeJSON(env, itemKey(itemId), rec); }
   }
   const confirmOn = emailSetting(settings, "orderConfirmation").on && EMAIL.test(String(cd.email || "").toLowerCase());
-  Object.assign(order, { status: "emailed", paid: new Date().toISOString(), stripeSession: session.id,
+  Object.assign(order, { status: "emailed", paid: new Date().toISOString(), stripeSession: session.id, live: !!event.livemode,
                          customer: cd, amountPaid: session.amount_total, sheet: sheetNote, confirmation: confirmOn ? "pending" : "off",
                          shipTo: { name: sd.name || cd.name || "", address: a } });   // (4 Dec) where it's going, for the Orders tab and the "on its way" email
   await writeJSON(env, orderKey(id), order);
@@ -1060,7 +1074,7 @@ async function testEmail(env, origin, key) {
               { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }],
       delivery: { name: "UK standard delivery", time: "3–5 working days" }, address: ["Sam Walker", "12 Fell Road", "Keswick", "CA12 5AB", "United Kingdom"] }, words("orderPosted"));
     ok = (await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", ...to, ...tag(m) })).ok; }
-  else if (key === "feedbackRequest") { const m = feedbackEmail({ number: "MM-AB12C", date: mailDate(), first: "Sam", link: origin + "/feedback/?order=MM-AB12C",
+  else if (key === "feedbackRequest") { const m = feedbackEmail({ number: "MM-AB12C", date: mailDate(), first: "Sam", link: origin + "/feedback/?test=1",
       items: [{ name: "Matterhorn", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Expedition (25 cm \u00d7 25 cm)" },
               { name: "Custom Model 2", picture: "https://misogimodel.com/images/email/hero-hornli.jpg", size: "The Adventure (15 cm \u00d7 15 cm)" }] },
       words("feedbackRequest"));
@@ -1135,9 +1149,10 @@ function orderRow(o, origin) {
     models: o.items.length, total: money(o.amountPaid != null ? o.amountPaid : p.total, cur),
     delivery: p.shipping ? deliveryName(p.shipping.label) : "", time: (p.shipping && p.shipping.note) || "",
     pictures: o.items.slice(0, 4).map((id) => origin + "/api/items/" + id + "/preview.jpg"),
-    canEmail: EMAIL.test(String((o.customer && o.customer.email) || "").toLowerCase()), posted: o.posted || null,
+    canEmail: EMAIL.test(String((o.customer && o.customer.email) || "").toLowerCase()),
     step: stepOf(o), stepAt: o.stepAt || null,
-    feedback: o.feedback && o.feedback.rating ? { rating: o.feedback.rating, at: o.feedback.at } : o.feedback && o.feedback.asked ? { asked: o.feedback.asked } : null };
+    feedback: feedbackRow(o, origin), live: !!o.live, posted: o.posted || null,
+    modelNames: o.items.map((id, i) => (o.names && o.names[i]) || "Model " + (i + 1)).slice(0, 6) };
 }
 export async function paidOrders(env, origin) {
   const keys = []; let cursor;
@@ -1206,6 +1221,144 @@ export function feedbackEmail(o, words) {
     ...[5, 4, 3, 2, 1].map((n) => "★".repeat(n) + "  " + go(n)), "", ...o.items.map((it) => it.name + "  " + it.size), "",
     fill(W.footer), "", "Misogi Model  misogimodel.com"].join("\n");
   return { subject: fill(W.subject).replace(/\s+/g, " ").trim(), html, text };
+}
+/* ---- (17 Dec, ID107) Feedback: the customer's page, the admin page's Feedback tab and the daily ask ----
+   Each order has its own private feedback link (/feedback/?o=<order>&k=<signature>), so only the person
+   emailed can leave feedback on it, and they can come back to the same link to change it. A reply is kept
+   on the order: { asked, rating 1-5, comment, share (OK to share their comment and photos, first name only;
+   unticked to start), photos: [{ id, bytes }], at, updated, seen }. Photos are made into JPEGs on their
+   phone or computer (which also drops where they were taken) and kept privately under feedback/<order>/. */
+const feedbackSig = (env, id) => hmac(env.ORDER_SECRET, id + ":feedback");
+export async function feedbackLink(env, origin, id) { return origin + "/feedback/?o=" + id + "&k=" + await feedbackSig(env, id); }
+const FB_MAX_PHOTOS = 3, FB_MAX_BYTES = 10 * 1024 * 1024, FB_MAX_COMMENT = 2000;
+const photoKey = (id, pid) => "feedback/" + id + "/" + pid + ".jpg";
+function feedbackRow(o, origin) {
+  const f = o.feedback;
+  if (!f) return null;
+  if (!f.rating) return f.asked ? { asked: f.asked } : null;
+  return { rating: f.rating, at: f.at, updated: f.updated || f.at, asked: f.asked || null, comment: f.comment || "", share: !!f.share, seen: !!f.seen,
+           photos: (f.photos || []).map((p) => origin + "/api/admin/orders/" + o.id + "/photo/" + p.id) };
+}
+const FB_SAMPLE = { number: "MM-AB12C", first: "Sam", items: [{ name: "Matterhorn", size: "The Expedition (25 cm \u00d7 25 cm)", picture: "/images/email/hero-hornli.jpg" }], posted: "" };
+// the order behind a feedback link, or why there isn't one
+async function feedbackOrder(env, id, k) {
+  if (!ID.test(String(id || "")) || typeof k !== "string" || !sameText(k, await feedbackSig(env, id))) return { error: [403, "This feedback link isn't right. Please use the link in your email."] };
+  const o = await readJSON(env, orderKey(id));
+  if (!o || o.status !== "emailed" || !Array.isArray(o.items)) return { error: [404, "We couldn't find that order."] };
+  if (o.step === "cancelled") return { error: [410, "That order was cancelled, so there's nothing to review."] };
+  return { o };
+}
+function feedbackView(o, origin, id, k) {
+  const p = o.price || {}, f = o.feedback && o.feedback.rating ? o.feedback : null;
+  return { number: o.number || o.id.slice(0, 8), first: orderFirst(o), posted: o.posted ? o.posted.at : "",
+    items: o.items.slice(0, 6).map((itemId, i) => ({ name: (o.names && o.names[i]) || "Model " + (i + 1), picture: origin + "/api/items/" + itemId + "/preview.jpg",
+      size: p.items && p.items[i] && p.items[i].size ? p.items[i].size.name + " (" + p.items[i].size.dims + ")" : "" })),
+    feedback: f ? { rating: f.rating, comment: f.comment || "", share: !!f.share,
+      photos: (f.photos || []).map((x) => ({ id: x.id, url: origin + "/api/feedback/photo?o=" + id + "&k=" + k + "&p=" + x.id })) } : null };
+}
+const isJpeg = (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+const newPhotoId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join("");
+async function feedbackRoute(request, env, url, m, parts, wait) {
+  const test = url.searchParams.get("test") === "1";
+  if (parts.length === 1 && m === "GET") {
+    if (test) return json({ test: true, ...FB_SAMPLE, feedback: null });
+    const id = url.searchParams.get("o") || "", k = url.searchParams.get("k") || "", { o, error } = await feedbackOrder(env, id, k);
+    if (error) return fail(...error);
+    return json(feedbackView(o, url.origin, id, k));
+  }
+  if (parts.length === 2 && parts[1] === "photo" && m === "GET") {
+    const id = url.searchParams.get("o") || "", k = url.searchParams.get("k") || "", pid = url.searchParams.get("p") || "", { o, error } = await feedbackOrder(env, id, k);
+    if (error) return fail(...error);
+    if (!/^[0-9a-f]{16}$/.test(pid) || !((o.feedback && o.feedback.photos) || []).some((x) => x.id === pid)) return fail(404, "No such photo.");
+    return photoResponse(env, id, pid);
+  }
+  if (parts.length === 1 && m === "POST") {
+    if (Number(request.headers.get("content-length") || 0) > FB_MAX_PHOTOS * FB_MAX_BYTES + 200000) return fail(413, "Those photos are too big all together: please use smaller ones.");
+    let form; try { form = await request.formData(); } catch (e) { return fail(400, "That didn't come through properly. Please try again."); }
+    const rating = Number(form.get("rating")), comment = String(form.get("comment") || "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail(400, "Please pick a star rating.");
+    if (comment.length > FB_MAX_COMMENT) return fail(400, "Please keep your comment under " + FB_MAX_COMMENT + " characters.");
+    const share = form.get("share") === "yes", keep = String(form.get("keep") || "").split(",").filter((x) => /^[0-9a-f]{16}$/.test(x));
+    const files = form.getAll("photo").filter((x) => x && typeof x === "object" && typeof x.arrayBuffer === "function");
+    const photos = [];
+    for (const f of files) {
+      if (f.size > FB_MAX_BYTES) return fail(413, "One of the photos is over 10 MB: please pick a smaller one.");
+      const b = new Uint8Array(await f.arrayBuffer());
+      if (!isJpeg(b)) return fail(400, "One of the photos couldn't be read: please use a JPG or PNG.");
+      photos.push(b);
+    }
+    if (test) {
+      if (keep.length + photos.length > FB_MAX_PHOTOS) return fail(400, "Up to " + FB_MAX_PHOTOS + " photos, please.");
+      return json({ ok: true, test: true, rating, photos: photos.length });
+    }
+    const id = String(form.get("o") || ""), k = String(form.get("k") || ""), { o, error } = await feedbackOrder(env, id, k);
+    if (error) return fail(...error);
+    const before = (o.feedback && o.feedback.photos) || [], kept = before.filter((x) => keep.includes(x.id));
+    if (kept.length + photos.length > FB_MAX_PHOTOS) return fail(400, "Up to " + FB_MAX_PHOTOS + " photos, please.");
+    const added = [];
+    for (const b of photos) { const pid = newPhotoId(); await env.ORDERS.put(photoKey(id, pid), b, { httpMetadata: { contentType: "image/jpeg" } }); added.push({ id: pid, bytes: b.length }); }
+    for (const x of before) if (!keep.includes(x.id)) await env.ORDERS.delete(photoKey(id, x.id)).catch(() => {});
+    const now = new Date().toISOString(), was = o.feedback || {};
+    // read again just before writing, so a step change made meanwhile on the admin page isn't lost
+    const fresh = (await readJSON(env, orderKey(id))) || o;
+    fresh.feedback = { asked: was.asked || null, rating, comment, share, photos: [...kept, ...added], at: was.at || now, updated: now, seen: false };
+    await writeJSON(env, orderKey(id), fresh);
+    const job = later(wait, syncSheet(env, id)); if (job) await job;
+    return json({ ok: true, rating, photos: fresh.feedback.photos.length, share });
+  }
+  return fail(405, "Not allowed.");
+}
+async function photoResponse(env, id, pid) {
+  const obj = await env.ORDERS.get(photoKey(id, pid));
+  if (!obj) return fail(404, "No such photo.");
+  return new Response(obj.body, { headers: { "content-type": "image/jpeg", "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": 'inline; filename="' + id.slice(0, 8) + "-" + pid.slice(0, 6) + '.jpg"' } });
+}
+/* Sends "How did we do?" for one order and notes when. Used by the daily run and the admin page's "Ask for
+   feedback". Says why not if it can't. */
+async function askFeedback(env, origin, o, settings) {
+  const set = emailSetting(settings, "feedbackRequest"), email = String((o.customer && o.customer.email) || "").trim();
+  if (!set.on) return "the How did we do? email is switched off on the Emails tab";
+  if (!o.posted) return "it isn't posted yet";
+  if (o.step === "cancelled") return "it's cancelled";
+  if (o.feedback && (o.feedback.asked || o.feedback.rating)) return "they've been asked already";
+  if (!EMAIL.test(email.toLowerCase()) || !env.RESEND_API_KEY) return "there's no email address for them";
+  const d = postedDetails(o, origin, {}), m = feedbackEmail({ number: d.number, date: mailDate(), first: d.first, link: await feedbackLink(env, origin, o.id), items: d.items },
+    emailWords(settings, "feedbackRequest"));
+  const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [email], ...copies(set, false),
+    reply_to: replyTo(env), subject: m.subject, html: m.html, text: m.text });
+  if (!r.ok) return "Resend didn't send it (" + r.status + ")";
+  const fresh = (await readJSON(env, orderKey(o.id))) || o;
+  fresh.feedback = { ...(fresh.feedback || {}), asked: new Date().toISOString() };
+  await writeJSON(env, orderKey(o.id), fresh);
+  return "";
+}
+export const FEEDBACK_AFTER_DAYS = 7;
+/* (17 Dec) The daily run: a small Cloudflare Worker (workers/feedback-cron) calls POST /api/cron/feedback on
+   the live site each morning with CRON_SECRET. Every real (live-payment) order posted 7 or more days ago,
+   not cancelled and not yet asked, is sent "How did we do?" once. At most 40 a day; the rest go the next day. */
+export async function feedbackDue(env, origin, now = Date.now()) {
+  const settings = await loadSettings(env, siteOf(origin));
+  if (!emailSetting(settings, "feedbackRequest").on) return { sent: [], skipped: "switched off" };
+  const keys = []; let cursor;
+  for (let i = 0; i < 10; i++) {
+    const page = await env.ORDERS.list({ prefix: "orders/", limit: 1000, ...(cursor ? { cursor } : {}) });
+    keys.push(...page.objects.map((x) => x.key).filter((k) => /^orders\/[0-9a-f-]{36}\.json$/.test(k)));
+    if (!page.truncated) break; cursor = page.cursor;
+  }
+  const due = [];
+  for (let i = 0; i < keys.length; i += 25) {
+    const batch = await Promise.all(keys.slice(i, i + 25).map((k) => readJSON(env, k).catch(() => null)));
+    for (const o of batch) if (o && o.status === "emailed" && o.live === true && o.posted && o.posted.at && o.step !== "cancelled" && !(o.feedback && (o.feedback.asked || o.feedback.rating))
+      && now - Date.parse(o.posted.at) >= FEEDBACK_AFTER_DAYS * 86400000) due.push(o);
+  }
+  due.sort((a, b) => String(a.posted.at).localeCompare(String(b.posted.at)));
+  const sent = [], failed = [];
+  for (const o of due.slice(0, 40)) {
+    const why = await askFeedback(env, origin, o, settings);
+    if (why) failed.push((o.number || o.id.slice(0, 8)) + ": " + why);
+    else { sent.push(o.number || o.id.slice(0, 8)); await syncSheet(env, o.id).catch(() => {}); }
+  }
+  return { sent, failed, waiting: Math.max(0, due.length - 40) };
 }
 function postedDetails(order, origin, track) {
   const p = order.price || {}, cur = p.currency || PRICING.currency;
@@ -1302,6 +1455,28 @@ async function adminRoute(request, env, parts, m, wait) {
     let body; try { body = await request.json(); } catch (e) { body = {}; }
     return markPosted(env, new URL(request.url).origin, parts[2], body || {}, who.email, wait);
   }
+  if (parts[1] === "orders" && parts.length === 5 && parts[3] === "photo" && m === "GET") {   // (17 Dec) a feedback photo
+    const id = parts[2], pid = parts[4];
+    if (!ID.test(id) || !/^[0-9a-f]{16}$/.test(pid)) return fail(400, "That isn't a photo.");
+    const o = await readJSON(env, orderKey(id));
+    if (!o || !((o.feedback && o.feedback.photos) || []).some((x) => x.id === pid)) return fail(404, "No such photo.");
+    return photoResponse(env, id, pid);
+  }
+  if (parts[1] === "orders" && parts.length === 4 && parts[3] === "ask" && m === "POST") {      // (17 Dec) Ask for feedback now
+    const id = parts[2]; if (!ID.test(id)) return fail(400, "That isn't an order number.");
+    const o = await readJSON(env, orderKey(id)); if (!o || o.status !== "emailed") return fail(404, "There's no paid order like that.");
+    const origin = new URL(request.url).origin, why = await askFeedback(env, origin, o, await loadSettings(env, site));
+    if (why) return fail(409, "It wasn't sent: " + why + ".");
+    const job = later(wait, syncSheet(env, id)); if (job) await job;
+    return json({ order: orderRow(await readJSON(env, orderKey(id)), origin) });
+  }
+  if (parts[1] === "feedback" && parts[2] === "seen" && parts.length === 3 && m === "POST") {  // (17 Dec) the Feedback tab's new replies have been seen
+    let body; try { body = await request.json(); } catch (e) { body = {}; }
+    const ids = Array.isArray(body && body.ids) ? body.ids.filter((x) => ID.test(String(x))).slice(0, 200) : [];
+    let n = 0;
+    for (const id of ids) { const o = await readJSON(env, orderKey(id)); if (o && o.feedback && o.feedback.rating && !o.feedback.seen) { o.feedback.seen = true; await writeJSON(env, orderKey(id), o); n++; } }
+    return json({ seen: n });
+  }
   if (parts[1] === "test-email" && parts.length === 2 && m === "POST") {
     let body; try { body = await request.json(); } catch (e) { body = {}; }
     return testEmail(env, new URL(request.url).origin, String((body && body.email) || ""));
@@ -1344,6 +1519,17 @@ export async function onRequest(context) {
     if (m === "GET") return json({ turnstile: env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? String(env.TURNSTILE_SITE_KEY) : null });   // the page asks whether to show the check
     if (m !== "POST") return fail(405, "Not allowed.");
     try { return await newsletter(request, env); } catch (err) { return fail(502, "We couldn't sign you up just now. Please try again in a little while."); }
+  }
+  if (parts[0] === "feedback" && parts.length <= 2) {          // (17 Dec) the customer's feedback page
+    if (!env.ORDERS || !env.ORDER_SECRET) return fail(503, "Feedback isn't switched on just yet.");
+    try { return await feedbackRoute(request, env, url, m, parts, context.waitUntil ? context.waitUntil.bind(context) : null); }
+    catch (err) { return fail(500, "Your feedback couldn't be saved just now. Please try again in a little while."); }
+  }
+  if (parts[0] === "cron" && parts[1] === "feedback" && parts.length === 2) {   // (17 Dec) the daily "How did we do?" run
+    if (m !== "POST") return fail(405, "Not allowed.");
+    if (!env.CRON_SECRET || !env.ORDERS || !env.ORDER_SECRET) return fail(503, "The daily feedback emails aren't set up on this site (CRON_SECRET).");
+    if (!sameText(request.headers.get("authorization") || "", "Bearer " + env.CRON_SECRET)) return fail(403, "Not allowed.");
+    return json(await feedbackDue(env, url.origin));
   }
   // Not set up yet (no storage bound, or no secrets): say so plainly rather than failing half way.
   const missing = ["ORDERS", "ORDER_SECRET"].concat(parts[0] === "checkout" ? ["STRIPE_SECRET_KEY"] : [])

@@ -288,6 +288,23 @@ aside .lbl:first-of-type{margin-top:4px}
 .ord-l1,.ord-l2{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:baseline}
 .ord-l1 b{font-size:15px}.ord-l1 .who{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ord-l2{color:var(--muted);font-size:13px;margin-top:3px;align-items:start}.ord-l2 .nb{white-space:nowrap}
+/* (17 Dec, ID107) Ask for feedback, and the Feedback tab */
+.oacts{display:grid;gap:6px}.oacts:empty{display:none}.ord-act .btn.oask{font-size:13px;height:32px;color:var(--muted)}
+.fbsum{display:flex;gap:28px;align-items:center;flex-wrap:wrap;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 14px}
+.fbsum .avg{font-size:30px;font-weight:800}.fbsum .avg small{font-size:14px;color:var(--muted);font-weight:600}
+.fbsum .bars{display:grid;grid-template-columns:44px minmax(120px,220px) 30px;gap:3px 8px;font-size:12.5px;color:var(--muted);align-items:center}
+.fbsum .bar{height:8px;border-radius:4px;background:#EFEDE8;overflow:hidden}.fbsum .bar i{display:block;height:100%;background:#E4572E}
+.fbsum .k{margin-left:auto;text-align:right;font-size:13px;color:var(--muted)}.fbsum .k + .k{margin-left:0}.fbsum .k b{display:block;font-size:20px;color:var(--ink)}
+#feedback .of{grid-template-columns:minmax(0,1.6fr) 1fr 1fr 1fr}
+.fbc{border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:10px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px}
+.fbc .top{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.fbc .fst{color:#E4572E;font-size:17px;letter-spacing:1px}.fbc .fst i{color:#DDD7CC;font-style:normal}
+.fbc .who{font-weight:700}.fbc .meta{color:var(--muted);font-size:13px}.fbc .meta b{color:#E4572E}
+.fbc .cm{font-size:14.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;grid-column:1}.fbc .cm.none{color:var(--muted)}
+.fbc .ph{display:flex;gap:8px;grid-column:1;flex-wrap:wrap}.fbc .ph a{display:block}.fbc .ph img{width:84px;height:84px;border-radius:10px;object-fit:cover;display:block;background:#EFEDE8}
+.fbc .side{grid-row:1/span 3;grid-column:2;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.fbp{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}.fbp.ok{background:#E6F4EA;color:#1E7B3A}.fbp.no{background:#F1EFEA;color:#5B6470}
+.fbc .lk{font-size:13px;color:var(--ink);font-weight:600;background:none;border:0;padding:0;cursor:pointer;font-family:inherit;text-decoration:underline;text-underline-offset:2px}
+@media (max-width:720px){ #feedback .of{grid-template-columns:1fr 1fr} #feedback .of input{grid-column:1/-1} .fbc{grid-template-columns:1fr}.fbc .side{grid-row:auto;grid-column:1;flex-direction:row;flex-wrap:wrap;align-items:center} .fbsum .k{margin-left:0;text-align:left} }
 .ostars{display:block;margin-top:4px;color:#E4572E;letter-spacing:2px;font-size:15px;line-height:1}.ostars i{color:#DDD7CC;font-style:normal}
 .ord-pm{text-align:right}.ord-pm .pr{font-weight:700;font-size:14.5px}.ord-pm .mo{color:var(--muted);font-size:13px;margin-top:3px}
 .ostep{font-weight:700;font-size:13px;height:38px;cursor:pointer}
@@ -314,7 +331,7 @@ main.full{grid-template-columns:minmax(0,1100px);justify-content:center}main.ful
   .ord-pics{flex:none}.ord-main{flex:1 1 calc(100% - 70px - 84px - 24px);min-width:0}.ord-pm{flex:none;width:84px}
   .ord-stepc,.ord-act{flex:1 1 calc(50% - 6px);min-width:0}.ord-stepc .ostep{width:100%}
   .ord-l1,.ord-l2{grid-template-columns:minmax(0,1fr);gap:2px}.ord-l2 .how{margin-top:4px}.ord-act .btn{white-space:nowrap}
-  .ord-l1 .who{white-space:normal}.ord-act .btn.dd{padding-left:10px;padding-right:28px;background-position:right 10px center}main.full{padding:14px 10px}main.full #orders{padding:16px 12px}.ord-h{padding:12px}
+  .ord-l1 .who{white-space:normal}.ord-act .btn.dd{padding-left:10px;padding-right:28px;background-position:right 10px center}main.full{padding:14px 10px}main.full #orders,main.full #feedback{padding:16px 12px}.ord-h{padding:12px}
   .of{grid-template-columns:1fr 1fr}.of input{grid-column:1/-1}.ord-x{grid-template-columns:1fr}}
 body.live .tabs{background:#fff}
 nav, aside{top:calc(var(--hh,63px) + 70px)}
@@ -413,6 +430,7 @@ section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
     <section id="faqs"></section>
     <section id="emails"></section>
     <section id="orders"></section>
+    <section id="feedback"></section>
     <section id="history"></section>
   </div>
   <aside id="side" aria-label="Checks and preview">
@@ -477,7 +495,7 @@ function gate(message, status) {
    the left. The address keeps the tab (#colours, #shop, #site, #emails); a link to a section (#prices,
    from the checks on the right, say) opens its tab and goes to it. */
 const AREAS = [["colours", "Colours", ["parts", "snow", "filaments", "colourWays", "routeColours", "iconColours", "frameFinishes"]],
-               ["shop", "Shop", ["prices"]], ["site", "Site", ["text", "faqs"]], ["emails", "Emails", ["emails"]], ["orders", "Orders", ["orders"]], ["history", "History", ["history"]]];
+               ["shop", "Shop", ["prices"]], ["site", "Site", ["text", "faqs"]], ["emails", "Emails", ["emails"]], ["orders", "Orders", ["orders"]], ["feedback", "Feedback", ["feedback"]], ["history", "History", ["history"]]];
 const NAV_EXTRA = { prices: [["delivery", "Delivery"]] };          // places inside a section worth a link of their own
 let area = "colours";
 const areaOf = (id) => { const sec = document.getElementById(id) && document.getElementById(id).closest("section");
@@ -487,12 +505,13 @@ function showArea(key, scrollTo) {
   const [, , ids] = AREAS.find((a) => a[0] === area);
   for (const [, , list] of AREAS) for (const id of list) $(id).hidden = !ids.includes(id);
   for (const b of $("tabs").querySelectorAll("[role=tab]")) b.setAttribute("aria-selected", String(b.dataset.area === area));
-  const bare = area === "history" || area === "orders";        // (4 Dec) these two have no sections to list
+  const bare = area === "history" || area === "orders" || area === "feedback";   // (4 Dec) these have no sections to list
   $("nav").replaceChildren(...(bare ? [] : [el("small", {}, "On this tab")]), ...(bare ? [] : ids).flatMap((id) => [el("a", { href: "#" + id }, S.SECTION_NAMES[id]),
     ...(NAV_EXTRA[id] || []).map(([x, name]) => el("a", { href: "#" + x, class: "in" }, name))]));
   historyTimer(area === "history");
-  $("app").classList.toggle("full", area === "orders");
+  $("app").classList.toggle("full", area === "orders" || area === "feedback");
   if (area === "orders") loadOrders();
+  if (area === "feedback") { fbk.shownOnce = false; loadOrders(); }
   requestAnimationFrame(growAll);
   if (scrollTo && $(scrollTo)) requestAnimationFrame(() => $(scrollTo).scrollIntoView({ block: "start" }));
   else window.scrollTo(0, 0);
@@ -518,7 +537,7 @@ const AREA_NAME = Object.fromEntries(AREAS.map(([k, n]) => [k, n]));
 function findIndex() {
   const out = [], seen = new Set(), add = (o) => { const k = o.title + "|" + o.where + "|" + (o.text || ""); if (!seen.has(k) && o.el) { seen.add(k); out.push(o); } };
   for (const [ak, an, ids] of AREAS) for (const id of ids) {
-    const sec = $(id); if (!sec || id === "history" || id === "orders") continue;
+    const sec = $(id); if (!sec || id === "history" || id === "orders" || id === "feedback") continue;
     const h2 = sec.querySelector(".hd h2"), sub = sec.querySelector("p.sub"), sname = h2 ? h2.textContent.trim() : S.SECTION_NAMES[id];
     if (h2) add({ title: sname, where: an, text: sub ? sub.textContent.trim() : "", el: sec.querySelector(".hd") || sec, rank: 0 });
     for (const h of sec.querySelectorAll(".group > h3, .tpage")) add({ title: h.textContent.trim().replace(/^./, (c) => c.toUpperCase()), where: an + " › " + sname, text: "", el: h.closest(".group") || h, rank: 1 });
@@ -604,6 +623,7 @@ function markTabs(wrong) {
     const ids = AREAS.find((a) => a[0] === b.dataset.area)[2], n = b.querySelector(".n");
     if (b.dataset.area === "history") { n.hidden = true; continue; }
     if (b.dataset.area === "orders") { markOrdersTab(); continue; }
+    if (b.dataset.area === "feedback") { markFeedbackTab(); continue; }
     const bad = wrong.filter((x) => ids.includes(x.section)).length, ch = ids.filter((k) => JSON.stringify(work[k]) !== JSON.stringify(saved[k])).length;
     n.className = "n" + (bad ? " bad" : ch ? " ch" : "");
     n.textContent = bad ? bad + " to fix" : ch ? ch + (ch === 1 ? " change" : " changes") : "";
@@ -624,7 +644,7 @@ async function loadOrders() {
     const want = ords.open && ords.list.find((o) => o.id === ords.open);
     if (want && !ords.scrolled) ords.filter = want.step === "posted" ? "posted" : want.step === "cancelled" ? "cancelled" : "notposted";
   } catch (e) { ords.err = e.message; }
-  renderOrders(); markOrdersTab();
+  renderOrders(); markOrdersTab(); renderFeedback(); markFeedbackTab();
 }
 const toPost = (o) => o.step !== "posted" && o.step !== "cancelled";
 function markOrdersTab() {
@@ -702,7 +722,9 @@ function orderCard(o) {
   const second = posted
     ? ["Posted " + ordDay(o.posted.at) + " with " + o.posted.name + (o.posted.number ? ", " : ""), ...(o.posted.number ? [nb(o.posted.number)] : [])]
     : [o.delivery || "", ...(o.time ? [" ", nb("(" + o.time + ")")] : [])];
-  const act = posted ? (o.posted.link ? el("a", { class: "btn", href: o.posted.link, target: "_blank", rel: "noopener" }, "Track") : el("span"))
+  const ask = posted && !o.feedback && o.canEmail ? el("button", { class: "btn oask", "data-act": "ask", title: "Send the How did we do? email now, instead of waiting for 7 days after posting",
+    onclick: (e) => askNow(o, e.currentTarget) }, "Ask for feedback") : null;
+  const act = posted ? el("div", { class: "oacts" }, o.posted.link ? el("a", { class: "btn", href: o.posted.link, target: "_blank", rel: "noopener" }, "Track") : null, ask)
     : o.step === "cancelled" ? el("span")
     : el("button", { class: "btn dd", "data-act": "open", "aria-expanded": String(isOpen), onclick: () => { ords.open = isOpen ? null : o.id; renderOrders(); } }, "Mark as posted");
   return el("div", { class: "ord " + o.step, "data-order": o.id },
@@ -713,6 +735,12 @@ function orderCard(o) {
       el("div", { class: "ord-pm" }, el("div", { class: "pr" }, o.total), el("div", { class: "mo" }, o.models + (o.models === 1 ? " model" : " models"))),
       el("div", { class: "ord-stepc" }, sel), el("div", { class: "ord-act" }, act)),
     ...(isOpen ? [postPanel(o)] : []));
+}
+async function askNow(o, b) {
+  b.disabled = true;
+  try { const d = await send("POST", "/api/admin/orders/" + o.id + "/ask", {}); ords.list = ords.list.map((x) => x.id === o.id ? d.order : x); toast(o.number + ": How did we do? sent to " + (o.first || "the customer")); }
+  catch (e) { toast(e.message); }
+  renderOrders(); renderFeedback();
 }
 function trackLink(f) {
   const c = ords.carriers[f.carrier], num = f.tracking.replace(/\s+/g, "").toUpperCase();
@@ -745,6 +773,69 @@ function postPanel(o) {
     el("div", { class: "full hint" }, hint()),
     ...(f.err ? [el("div", { class: "full oerr" }, f.err)] : []),
     el("div", { class: "full orow" }, el("label", { class: "otick" }, tick, !emailOn ? "The \u201cOrder on its way\u201d email is switched off on the Emails tab" : !o.canEmail ? "There's no email address for this customer" : "Email " + (o.first || "the customer") + " that it's on its way"), go));
+}
+
+/* ---- (17 Dec, ID107) Feedback: what customers said through "How did we do?", from the orders list. The
+   tab counts the new replies; opening it marks them seen (they stay marked New until you next come back). ---- */
+const fbk = { q: "", r: "any", share: "any", sort: "new", shownOnce: false, seenNow: new Set() };
+const replies = () => ords.list.filter((o) => o.feedback && o.feedback.rating).map((o) => (o.feedback.photos ? o : { ...o, feedback: { photos: [], comment: "", ...o.feedback } }));
+function markFeedbackTab() {
+  const b = $("tabs") && $("tabs").querySelector("[data-area=feedback]"); if (!b) return;
+  const n = b.querySelector(".n"), k = replies().filter((o) => !o.feedback.seen && !fbk.seenNow.has(o.id)).length;
+  n.className = "n todo"; n.textContent = k ? k + " new" : ""; n.hidden = !k;
+}
+function renderFeedback() {
+  const sec = $("feedback"); if (!sec) return;
+  const all = replies(), asked = ords.list.filter((o) => o.feedback && (o.feedback.asked || o.feedback.rating)).length;
+  const q = fbk.q.trim().toLowerCase();
+  const found = all.filter((o) => (!q || [o.name, o.number, o.feedback.comment].some((t) => String(t || "").toLowerCase().includes(q)))
+    && (fbk.r === "any" || (fbk.r === "low" ? o.feedback.rating <= 3 : o.feedback.rating === +fbk.r))
+    && (fbk.share === "any" || (fbk.share === "yes") === o.feedback.share))
+    .sort((a, b) => { const t = String(b.feedback.updated).localeCompare(String(a.feedback.updated));   // newest first
+      return fbk.sort === "old" ? -t : fbk.sort === "low" ? (a.feedback.rating - b.feedback.rating) || t : t; });
+  const avg = all.length ? all.reduce((t, o) => t + o.feedback.rating, 0) / all.length : 0, withPh = all.filter((o) => o.feedback.photos.length).length;
+  const had = document.activeElement && document.activeElement.id === "fbQ", caret = had ? document.activeElement.selectionStart : 0;
+  const pick = (id, k, opts) => { const s = el("select", { id, onchange: (e) => { fbk[k] = e.target.value; renderFeedback(); } }, opts.map(([v, t]) => el("option", { value: v }, t))); s.value = fbk[k]; return s; };
+  const summary = el("div", { class: "fbsum" },
+    el("div", { class: "avg" }, all.length ? avg.toFixed(1) : "–", " ", el("small", {}, "average")),
+    el("div", { class: "bars" }, [5, 4, 3, 2, 1].flatMap((n) => { const c = all.filter((o) => o.feedback.rating === n).length;
+      return [el("span", {}, n + " ★"), el("span", { class: "bar" }, el("i", { style: "width:" + (all.length ? c / all.length * 100 : 0) + "%" })), el("span", {}, String(c))]; })),
+    el("div", { class: "k" }, el("b", {}, String(all.length)), all.length === 1 ? "reply" : "replies"),
+    el("div", { class: "k" }, el("b", {}, asked ? Math.round(all.length / asked * 100) + "%" : "–"), "of those asked"),
+    el("div", { class: "k" }, el("b", {}, String(withPh)), "with photos"));
+  sec.replaceChildren(el("div", { class: "hd" }, el("h2", {}, "Feedback")),
+    el("p", { class: "sub" }, "What customers said through the How did we do? email, sent 7 days after an order is posted. Only you can see this: share a comment or photo only where it says OK to share."),
+    summary,
+    el("div", { class: "of" }, el("input", { id: "fbQ", type: "search", placeholder: "Search by customer name, order number or words in a comment", value: fbk.q, autocomplete: "off",
+        oninput: (e) => { fbk.q = e.target.value; renderFeedback(); } }),
+      pick("fbR", "r", [["any", "All ratings"], ["5", "★★★★★ 5 stars"], ["4", "★★★★ 4 stars"], ["low", "★★★ 3 stars or fewer"]]),
+      pick("fbS", "share", [["any", "Any sharing"], ["yes", "OK to share"], ["no", "Private"]]),
+      pick("fbO", "sort", [["new", "Newest first"], ["old", "Oldest first"], ["low", "Lowest rating first"]])),
+    ...(ords.err ? [el("p", { class: "sub ord-err" }, "Couldn't load the feedback: " + ords.err)]
+      : !ords.loaded ? [el("p", { class: "sub" }, "Loading…")]
+      : found.length ? found.map(feedbackCard)
+      : [el("p", { class: "sub ord-none" }, all.length ? "No replies match that." : "No replies yet. They'll appear here as customers answer the How did we do? email.")]));
+  if (had) { const box = $("fbQ"); box.focus(); box.setSelectionRange(caret, caret); }
+  // opening the tab marks what's there as seen: the New labels stay until you next come back
+  if (area === "feedback" && ords.loaded && !fbk.shownOnce) {
+    fbk.shownOnce = true;
+    const fresh = all.filter((o) => !o.feedback.seen).map((o) => o.id);
+    if (fresh.length) send("POST", "/api/admin/feedback/seen", { ids: fresh }).then(() => { fresh.forEach((id) => fbk.seenNow.add(id)); markFeedbackTab(); }).catch(() => {});
+  }
+}
+function feedbackCard(o) {
+  const f = o.feedback, isNew = !f.seen, r = f.rating;
+  const day = ordDay(f.updated || f.at) + (f.updated && f.at && f.updated.slice(0, 10) !== f.at.slice(0, 10) ? " (changed)" : "");
+  return el("div", { class: "fbc", "data-order": o.id },
+    el("div", { class: "top" }, el("span", { class: "fst", title: r + (r === 1 ? " star" : " stars") }, "★".repeat(r), el("i", {}, "★".repeat(5 - r))),
+      el("span", { class: "who" }, o.name || "Customer"),
+      el("span", { class: "meta" }, [o.number, (o.modelNames || []).join(", "), day].filter(Boolean).join("   "), ...(isNew ? ["   ", el("b", {}, "New")] : []))),
+    f.comment ? el("div", { class: "cm" }, "“" + f.comment + "”") : el("div", { class: "cm none" }, "No comment, just stars."),
+    ...(f.photos.length ? [el("div", { class: "ph" }, f.photos.map((u, i) => el("a", { href: u, target: "_blank", rel: "noopener", title: "Open photo " + (i + 1) }, el("img", { src: u, alt: "Photo " + (i + 1) + " from " + (o.first || "the customer"), loading: "lazy" }))))] : []),
+    el("div", { class: "side" }, el("span", { class: "fbp " + (f.share ? "ok" : "no") }, f.share ? "OK to share" : "Private"),
+      el("button", { class: "lk", "data-act": "open-order", onclick: () => { ords.open = o.id; ords.scrolled = false; ords.filter = "all"; history.replaceState(null, "", "#orders"); showArea("orders"); } }, "Open order ›"),
+      ...(f.photos.length ? [el("button", { class: "lk", "data-act": "download", onclick: () => f.photos.forEach((u, i) => { const a = el("a", { href: u, download: o.number + "-photo-" + (i + 1) + ".jpg" }); document.body.append(a); a.click(); a.remove(); }) },
+        f.photos.length === 1 ? "Download photo" : "Download photos")] : [])));
 }
 
 /* ---- the history: every save and copy on either site, newest first, with what changed. It keeps

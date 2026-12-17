@@ -28,7 +28,7 @@ export const EMAILS = [
   ["newOrder", "New order", "you", "When a customer's payment goes through", true],
   ["orderConfirmation", "Order confirmation", "customer", "When their payment goes through: their models, the total and where it's going", false],
   ["orderPosted", "Order on its way", "customer", "When you mark their order as posted on the Orders tab: the carrier and any tracking number", false],
-  ["feedbackRequest", "How did we do?", "customer", "A few days after their order is posted: asks for stars, a comment and photos. Not sent automatically yet: the feedback page comes next", false],
+  ["feedbackRequest", "How did we do?", "customer", "7 days after their order is posted (real orders on the live site, once each): asks for stars, a comment and photos on their own feedback page. Replies are on the Feedback tab", false],
   ["contactMessage", "Contact message", "you", "When someone sends the contact form", true],
   ["contactReply", "We've got your message", "customer", "Straight after a contact message, to the person who wrote", false],
   ["welcome", "Newsletter welcome", "customer", "When someone new joins the mailing list", false],
