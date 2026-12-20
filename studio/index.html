@@ -4742,7 +4742,11 @@ const TREE_BASE = 1.35;    // bigger than life, so a wood reads as a canopy; the
    (25 Nov: back to this from the test-4 layout of 24 Nov, after printing MM-EC5CW with these.) */
 const TREE_MIN_MM = 2;
 const TREE_MAX_H_MM = 5;
-const TREE_TRUNK_MM = 0.7;
+const TREE_TRUNK_MM = 0.875;  // 20 Dec: up from 0.7, as trees were snapping off printed models (about twice as stiff)
+/* ...and each trunk flares at its foot, TREE_FOOT_MM across where it meets the ground, narrowing to the
+   trunk over TREE_FOOT_H_MM, so there is no sharp corner at the joint for a crack to start from. */
+const TREE_FOOT_MM = 1.2;
+const TREE_FOOT_H_MM = 0.5;
 const treeBaseMul = 1;     // Tree scale, fixed
 const treePackMul = 0.3;   // Amount of trees, fixed
 const treeScale = 1;  // tree height, fixed
@@ -10462,7 +10466,8 @@ let lastStl = null;
 /* The print file. Customers don't download it: it is built when they order, and goes to the
    workshop with the order (see the order section below). */
 /* The trees on the print: the same shapes as on screen, built as solids. Each is its crown on a
-   TREE_TRUNK_MM trunk that starts 0.4 mm under the ground, so it stands in the model rather than on it. */
+   TREE_TRUNK_MM trunk that starts 0.4 mm under the ground, so it stands in the model rather than on it,
+   with a TREE_FOOT_MM foot that flares out where it meets the ground. */
 function treesSolid(S, toSTL, k) {
   const list = (three && three.treeList) || [];
   if (!list.length) return null;
@@ -10470,12 +10475,14 @@ function treesSolid(S, toSTL, k) {
   const crownOf = (key) => unit[key] || (unit[key] = unionOf(S, TREE_SHAPES[key].crowns.map((c) => c.cone
     ? S(S(M.cylinder(c.cone[1], c.cone[0], 0, 12)).translate([0, 0, c.y - c.cone[1] / 2]))
     : S(S(S(M.sphere(1, c.sphere ? 16 : 12)).scale([c.s[0], c.s[2], c.s[1]])).translate([c.x || 0, -(c.z || 0), c.y])))));
-  const pieces = [], rT = TREE_TRUNK_MM / 2, sink = 0.4;
+  const pieces = [], rT = TREE_TRUNK_MM / 2, rF = TREE_FOOT_MM / 2, sink = 0.4;
   for (const tr of list) {
     const sh = TREE_SHAPES[tr.style] || TREE_SHAPES.broadleaf, [X, Y, Z] = toSTL(tr.x, three.geom.groundY(tr.x, tr.z) - 0.03, tr.z);   // the ground as it is now
     const rMM = tr.r * k, hMM = tr.h * k;
     pieces.push(S(S(S(crownOf(TREE_SHAPES[tr.style] ? tr.style : "broadleaf").scale([rMM, rMM, hMM])).rotate([0, 0, tr.a * 180 / Math.PI])).translate([X, Y, Z])));
     pieces.push(S(S(M.cylinder(trunkReach(sh) * hMM + sink, rT, rT, 12)).translate([X, Y, Z - sink])));
+    pieces.push(S(S(M.cylinder(sink, rF, rF, 12)).translate([X, Y, Z - sink])));          // the foot: full width in the ground...
+    pieces.push(S(S(M.cylinder(TREE_FOOT_H_MM, rF, rT, 12)).translate([X, Y, Z])));       // ...narrowing to the trunk just above it
   }
   return unionOf(S, pieces);
 }
