@@ -396,6 +396,12 @@ section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
 @media (max-width:1240px){main{grid-template-columns:150px minmax(0,1fr)}aside{grid-column:2;position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr}}
 @media (max-width:860px){main{grid-template-columns:1fr}nav{display:none}.tabs{padding:0 8px}aside{grid-column:1;grid-template-columns:1fr}.two,.ways{grid-template-columns:1fr}.edit{position:static}
   .row{grid-template-columns:18px 30px minmax(0,1fr) 40px 24px}.row .hex{display:none}.row.fin{grid-template-columns:18px 30px minmax(0,1fr) 120px 40px 24px}.row.pickrow{grid-template-columns:18px minmax(0,1fr) 120px 0 40px 24px}.rule{grid-column:auto}}
+.prow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:10px 0 4px;font-size:14px}
+.prow a{color:#0670DB}
+.prow .pupd{color:#6B7480;margin-left:auto}
+.prow .medit{margin-left:0}
+.prow .hint,section > .hint{font-size:12.5px;color:var(--muted);margin:6px 0 8px}
+textarea.pol{width:100%;box-sizing:border-box;margin-top:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.55}
 </style>
 </head>
 <body>
@@ -428,6 +434,10 @@ section{scroll-margin-top:calc(var(--hh,63px) + 66px)}
     <section id="prices"></section>
     <section id="text"></section>
     <section id="faqs"></section>
+    <section id="privacy"></section>
+    <section id="deliveryReturns"></section>
+    <section id="terms"></section>
+    <section id="cookies"></section>
     <section id="emails"></section>
     <section id="orders"></section>
     <section id="feedback"></section>
@@ -495,7 +505,7 @@ function gate(message, status) {
    the left. The address keeps the tab (#colours, #shop, #site, #emails); a link to a section (#prices,
    from the checks on the right, say) opens its tab and goes to it. */
 const AREAS = [["colours", "Colours", ["parts", "snow", "filaments", "colourWays", "routeColours", "iconColours", "frameFinishes"]],
-               ["shop", "Shop", ["prices"]], ["site", "Site", ["text", "faqs"]], ["emails", "Emails", ["emails"]], ["orders", "Orders", ["orders"]], ["feedback", "Feedback", ["feedback"]], ["history", "History", ["history"]]];
+               ["shop", "Shop", ["prices"]], ["site", "Site", ["text", "faqs"]], ["policies", "Policies", ["privacy", "deliveryReturns", "terms", "cookies"]], ["emails", "Emails", ["emails"]], ["orders", "Orders", ["orders"]], ["feedback", "Feedback", ["feedback"]], ["history", "History", ["history"]]];
 const NAV_EXTRA = { prices: [["delivery", "Delivery"]] };          // places inside a section worth a link of their own
 let area = "colours";
 const areaOf = (id) => { const sec = document.getElementById(id) && document.getElementById(id).closest("section");
@@ -1339,6 +1349,37 @@ function renderFaqs() {
   if (wrong.length) sec.append(el("ul", { class: "err" }, wrong.map((x) => el("li", {}, x.msg))));
 }
 
+/* ---- (20 Dec) the policies: the four pages linked at the foot of every page. Each shows its address and
+   the day it last changed; Edit opens its wording in one box. Saved with everything else, so Preview
+   and Live each have their own, and it's in the History. ---- */
+const policyOpen = new Set();
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const dayText = (iso) => { const [y, m, d] = iso.split("-").map(Number); return d + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1] + " " + y; };
+function renderPolicies() { for (const [key] of S.POLICIES) renderPolicy(key); }
+function renderPolicy(key) {
+  const [, name, path, about] = S.POLICIES.find((p) => p[0] === key), sec = $(key);
+  const p = work[key] || (work[key] = { text: null, updated: null }), open = policyOpen.has(key);
+  const shown = S.policyView(work, key);
+  sec.replaceChildren(...head(key, name, about));
+  const when = el("span", { class: "pupd" }, "Last updated " + dayText(shown.updated) + (p.text ? "" : " (the built-in wording)"));
+  const edit = el("button", { class: "btn sm medit" + (p.text ? " is-edited" : ""), type: "button", title: p.text ? "Edit (reworded)" : "Edit", "aria-label": "Edit " + name,
+    "aria-expanded": String(open), html: PENCIL, onclick: () => { open ? policyOpen.delete(key) : policyOpen.add(key); renderPolicy(key); requestAnimationFrame(growAll); } });
+  sec.append(el("div", { class: "prow" }, el("a", { href: path, target: "_blank", rel: "noopener" }, "misogimodel.com" + path + " \u2197"), when, edit));
+  if (key === "cookies") sec.append(el("div", { class: "prow" }, tog(p.notice, (v) => { p.notice = v; refresh(); }, false, "Show a cookie notice"),
+    el("span", {}, "Show a cookie notice at the foot of every page"), el("span", { class: "hint", style: "margin:0" }, "Not needed while the site only uses what it needs to work.")));
+  if (!open) return;
+  const t = el("textarea", { class: "tin a pol", maxlength: S.POLICY_MAX, rows: 16, "aria-label": name + " wording", spellcheck: "true",
+    oninput: (e) => { const v = e.target.value; p.text = v.trim() && v !== S.POLICY_TEXT[key] ? v : null; p.updated = p.text ? today() : null;
+      when.textContent = "Last updated " + dayText(S.policyView(work, key).updated) + (p.text ? "" : " (the built-in wording)");
+      edit.classList.toggle("is-edited", !!p.text); grow(e.target); refresh(); } });
+  t.value = p.text || S.POLICY_TEXT[key];
+  sec.append(t, el("p", { class: "hint" }, "A line starting with # is a heading, lines starting with - are a list, and a blank line starts a new paragraph. Web and email addresses become links." +
+    (key === "deliveryReturns" ? " {delivery options} on a line of its own shows the delivery options switched on in Shop, with their times and prices." : "")));
+  if (p.text) sec.append(el("button", { class: "reset", style: "padding:0", onclick: () => { if (!confirm("Go back to the built-in wording for the " + name.toLowerCase() + "? Your wording is dropped when you save.")) return;
+    p.text = null; p.updated = null; renderPolicy(key); refresh(); requestAnimationFrame(growAll); } }, "Back to the built-in wording"));
+  requestAnimationFrame(() => grow(t));
+}
+
 /* ---- the emails: on or off, who gets a copy, and a test to your own inbox ---- */
 const TESTABLE = ["orderConfirmation", "orderPosted", "feedbackRequest", "feedbackNote", "contactMessage", "contactReply", "welcome", "signupNote"];
 function renderEmails() {
@@ -1428,7 +1469,7 @@ async function sendTest(key, btn) {
 function renderAll() {
   renderParts(); renderSnow(); renderFilaments(); renderColourWays();
   renderColourLists();
-  renderFinishes(); renderPrices(); renderText(); renderFaqs(); renderEmails(); refresh();
+  renderFinishes(); renderPrices(); renderText(); renderFaqs(); renderPolicies(); renderEmails(); refresh();
 }
 
 /* ---- saving and copying ---- */

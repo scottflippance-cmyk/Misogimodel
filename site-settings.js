@@ -13,10 +13,14 @@
                   basket and the server that charges the card still share one set of sums.
 
    Amounts are in pence: 4900 is £49.00. */
+import { POLICIES, POLICY_TEXT, POLICY_DATE, POLICY_MAX } from "./policies.js";
+export { POLICIES, POLICY_TEXT, POLICY_DATE, POLICY_MAX };
 
-export const SECTIONS = ["parts", "snow", "filaments", "colourWays", "routeColours", "iconColours", "frameFinishes", "prices", "text", "faqs", "emails"];
+export const SECTIONS = ["parts", "snow", "filaments", "colourWays", "routeColours", "iconColours", "frameFinishes", "prices", "text", "faqs", "emails",
+  "privacy", "deliveryReturns", "terms", "cookies"];
 export const SECTION_NAMES = { parts: "Model parts", snow: "Snow on steep ground", filaments: "Filaments", colourWays: "Colour ways", routeColours: "Route colours",
-  iconColours: "Icon colours", frameFinishes: "Frame finishes", prices: "Prices", text: "Titles and text", faqs: "Questions", emails: "Emails" };
+  iconColours: "Icon colours", frameFinishes: "Frame finishes", prices: "Prices", text: "Titles and text", faqs: "Questions", emails: "Emails",
+  privacy: "Privacy policy", deliveryReturns: "Delivery and returns", terms: "Terms of service", cookies: "Cookies" };
 
 /* The emails the site sends, and what the admin page can change about each: whether it goes at all,
    and up to three more addresses to copy it to (cc on the emails to you; bcc on the ones to customers,
@@ -267,6 +271,20 @@ export function daysText(days) {
   if (a === b) return a + " working day" + (a === 1 ? "" : "s");
   return a + "–" + b + " working days";
 }
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+function policyOf(v, key) {
+  const g = v && typeof v === "object" ? v : {};
+  let text = typeof g.text === "string" ? textOf(g.text, POLICY_MAX, true) : null;
+  if (!text || text === POLICY_TEXT[key]) text = null;                  // empty or the built-in wording: the built-in wording
+  const out = { text, updated: text && typeof g.updated === "string" && DAY_RE.test(g.updated) ? g.updated : null };
+  if (key === "cookies") out.notice = bool(g.notice, false);           // a small notice at the foot of every page
+  return out;
+}
+/* A policy page as the site shows it: its wording and the day it last changed. */
+export function policyView(settings, key) {
+  const p = (settings && settings[key]) || {};
+  return { text: p.text || POLICY_TEXT[key], updated: (p.text && p.updated) || POLICY_DATE, ...(key === "cookies" ? { notice: !!p.notice } : {}) };
+}
 export function sanitise(input) {
   const s = input && typeof input === "object" ? input : {}, d = DEFAULT_SETTINGS, out = { version: 3 };
   const older = !(s.version >= 3);                     // saved before the parts were split up: shrubs and 3D trees went with the woods
@@ -294,6 +312,8 @@ export function sanitise(input) {
   out.faqs = Array.isArray(s.faqs) ? s.faqs.filter((f) => f && typeof f === "object")
     .map((f) => ({ q: textOf(f.q, 200, false), a: textOf(f.a, 3000, true) })).filter((f) => f.q && f.a).slice(0, MAX_FAQS) : null;
   out.emails = emailsOf(s.emails);
+  // (20 Dec) the four policy pages: text null means the built-in wording; updated is the day it was last changed
+  for (const [k] of POLICIES) out[k] = policyOf(s[k], k);
   out.filaments = fil;
   const ids = new Set(fil.map((f) => f.id));
 
@@ -397,6 +417,7 @@ export function publicView(settings) {
     frameFinishes: s.frameFinishes.filter((f) => f.on).map((f) => f.key),
     text: clone(s.text),
     faqs: s.faqs ? clone(s.faqs) : null,
+    policies: Object.fromEntries(POLICIES.map(([k]) => [k, policyView(s, k)])),
     prices: {
       placeholder: p.placeholder,
       sizes: Object.fromEntries(Object.entries(p.sizes).filter(([, z]) => z.on).map(([k, z]) => [k, z.price])),
@@ -636,6 +657,10 @@ export function describeChanges(beforeIn, afterIn) {
     for (const a of o.copy) if (!n.copy.includes(a)) add("emails", name + ": copy to " + a + " removed");
     for (const [part, label] of EMAIL_WORDING[k] || []) { const ow = (o.words || {})[part], nw = (n.words || {})[part];
       if (ow !== nw) add("emails", name + ": " + label.toLowerCase() + (nw ? " reworded" : " back to the original")); } }
+  // the policy pages
+  for (const [k, name] of POLICIES) { const o = A[k], n = B[k];
+    if (o.text !== n.text) add(k, n.text ? name + " reworded" : name + " back to the built-in wording");
+    if (k === "cookies" && o.notice !== n.notice) add(k, "Cookie notice " + onOff(n.notice)); }
   // anything else: never miss a section
   for (const k of SECTIONS) if (!same(A[k], B[k]) && !out.some((x) => x.section === k)) add(k, SECTION_NAMES[k] + " changed");
   return out;
