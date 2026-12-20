@@ -20,6 +20,9 @@
 body{margin:0;background:#FFFFFF}
 a{color:#E4572E}a:hover{color:#1F45B0}
 summary{cursor:pointer}
+#faq summary{list-style:none}
+#faq summary::-webkit-details-marker{display:none}
+#faq details{box-sizing:border-box}
 /* The questions span the page's full 1200 px, like every other section. */
 #faq details p{font-size:15px !important}
 /* The footer: links and the newsletter on top; below, the header's logo in white, large, standing still on the
@@ -968,6 +971,29 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
     });
     faq.dataset.source = "faq.txt";
   }
+  /* One answer open at a time: opening a question closes the one that was open, and both slide (20 Dec).
+     The click is caught on the section, so questions added later by show() behave the same.
+     d._want is where a question is heading while it slides: a closing one still shows its answer. */
+  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isOpen = (d) => (d._want === undefined ? d.open : d._want);
+  const slide = (d, open) => {
+    const from = d.getBoundingClientRect().height;   // where it is now, even part way through a slide
+    if (d._anim) d._anim.cancel();
+    d.open = open; const to = d.offsetHeight;
+    if (still || !d.animate || from === to) { d._want = undefined; return; }
+    d._want = open; d.open = true; d.style.overflow = "hidden";
+    const a = d._anim = d.animate([{ height: from + "px" }, { height: to + "px" }], { duration: 260, easing: "ease-in-out" });
+    a.onfinish = () => { d._anim = null; d._want = undefined; d.open = open; d.style.overflow = ""; };
+    a.oncancel = () => { if (d._anim === a) d._anim = null; d.style.overflow = ""; };
+  };
+  faq.addEventListener("click", (e) => {
+    const sum = e.target.closest("summary"), d = sum && sum.parentElement;
+    if (!d || d.tagName !== "DETAILS" || !faq.contains(d)) return;
+    e.preventDefault();
+    const open = !isOpen(d);
+    if (open) faq.querySelectorAll("details").forEach((o) => { if (o !== d && isOpen(o)) slide(o, false); });
+    slide(d, open);
+  });
   window.__faq = { parse, show };
   // the questions set on the admin page, or, if it has none, faq.txt as before
   site.then((v) => {
