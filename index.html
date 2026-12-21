@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>/* (26 Nov) the preview site wears the black icon, the live site the orange one (as the server tells them apart) */(function(){var h=location.hostname;if(/^[^.]+\.[^.]+\.pages\.dev$/.test(h)||/^(localhost|127\.)/.test(h)||location.protocol==="file:")document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]').forEach(function(l){l.setAttribute("href",l.getAttribute("href").replace(/\.png$/,"-preview.png"));});})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&amp;family=Inter:wght@400;600;800&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#FFFFFF}
 a{color:#E4572E}a:hover{color:#1F45B0}
@@ -38,7 +38,7 @@ summary{cursor:pointer}
 .site-footer__brand{display:flex;align-items:center;justify-content:space-between;gap:36px;text-decoration:none;color:#FFFFFF;align-self:stretch;height:234px}
 .site-footer__mountain{display:block;flex:none;height:234px;aspect-ratio:442/156;align-self:flex-end;background:#FFFFFF;
   -webkit-mask:url(/brand/mountain-logo.png) center/100% 100% no-repeat;mask:url(/brand/mountain-logo.png) center/100% 100% no-repeat}
-.site-footer__word{display:flex;flex-direction:column;align-items:flex-start;font-size:108px;line-height:.9;
+.site-footer__word{font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:flex-start;font-size:108px;line-height:.9;
   text-transform:uppercase;letter-spacing:0;white-space:nowrap;transform:translateY(.03em)}
 .site-footer__word > span:first-child{font-weight:800}
 .site-footer__word > span:last-child{font-weight:400;letter-spacing:.036em;margin-right:-.036em}
@@ -143,6 +143,15 @@ summary{cursor:pointer}
   .hero__fig{order:2;margin-top:96px}   /* room above the model for the summit label */
   .hero__sub{order:3;margin-top:28px}
   .cta.hero__cta{order:4;justify-self:start;margin-top:22px}}
+
+body h1, body h2{font-stretch:75%; letter-spacing:-.01em !important}
+body .hero__title{letter-spacing:-.015em !important}   /* the big headline takes a touch more */
+@media (min-width:821px){.hero__title{width:calc(100% + 40px)}}   /* and on computers it may run into the gap beside it, so it sits on three lines */   /* (21 Dec) Archivo, condensed for headings; already tight, so no squeezing */
+
+/* (21 Dec) You are here: the page's own link underlined in orange, and Start designing as an outline in the studio */
+.site-banner__link[aria-current="page"],.site-menu__link[aria-current="page"]{color:var(--sb-ink,#0B0E12);font-weight:600;text-decoration:underline;
+  text-decoration-color:var(--accent,#E4572E);text-decoration-thickness:2px;text-underline-offset:8px}
+.cta[aria-current="page"],.cta[aria-current="page"]:hover{background:#FFFFFF;color:var(--cta-accent,#E4572E);border-color:var(--cta-accent,#E4572E);box-shadow:none;animation:none}
 </style>
 <style id="site-chrome">
 /* Room for a scrollbar is kept on every page, scrolling or not, so the centred banner sits in the
@@ -162,7 +171,7 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 /* The banner sets its own type rather than taking the page's, so its lettering sits at the same
    height whichever page it is on. */
 .site-banner{position:sticky;top:0;z-index:1000;display:block;margin:0;padding:0;border:0;
-  font-family:Inter,system-ui,sans-serif;line-height:normal;
+  font-family:Archivo,system-ui,sans-serif;line-height:normal;
   --sb-bg:rgba(255,255,255,.72);--sb-ink:#0B0E12;--sb-link:#3A424C;
   --sb-shadow:0 1px 0 rgba(11,14,18,.05),0 8px 24px rgba(11,14,18,.08);
   background:var(--sb-bg);box-shadow:var(--sb-shadow);
@@ -184,7 +193,7 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 .site-banner__brand:hover{color:var(--sb-ink)}
 /* The name, stacked: MISOGI in extra-bold over MODEL in regular, the second line spaced out to the
    first's width exactly (0.036 em between its letters, the last letter's share given back). */
-.site-banner__word{display:flex;flex-direction:column;align-items:flex-start;font-size:20px;line-height:.9;
+.site-banner__word{font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:flex-start;font-size:20px;line-height:.9;
   text-transform:uppercase;letter-spacing:0;white-space:nowrap;
   transform:translateY(.03em)}   /* capitals leave the line's descender room empty: a hair lower, the letters sit centred */
 .site-banner__word > span:first-child{font-weight:800}
@@ -359,7 +368,7 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 </style>
 </head>
 <body>
-<div style="--accent: #E4572E; font-family: Inter, system-ui, sans-serif; color: #0B0E12; background: #FFFFFF; min-height: 100vh">
+<div style="--accent: #E4572E; font-family: Archivo, system-ui, sans-serif; color: #0B0E12; background: #FFFFFF; min-height: 100vh">
 
 <header class="site-banner">
 <div class="site-banner__inner">
@@ -1004,5 +1013,6 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 })();
 </script>
 <script src="/cookie-notice.js" defer></script>
+<script src="/banner-here.js" defer></script>
 </body>
 </html>

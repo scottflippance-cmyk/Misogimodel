@@ -18,7 +18,7 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 /* The banner sets its own type rather than taking the page's, so its lettering sits at the same
    height whichever page it is on. */
 .site-banner{position:sticky;top:0;z-index:1000;display:block;margin:0;padding:0;border:0;
-  font-family:Inter,system-ui,sans-serif;line-height:normal;
+  font-family:Archivo,system-ui,sans-serif;line-height:normal;
   --sb-bg:rgba(255,255,255,.72);--sb-ink:#0B0E12;--sb-link:#3A424C;
   --sb-shadow:0 1px 0 rgba(11,14,18,.05),0 8px 24px rgba(11,14,18,.08);
   background:var(--sb-bg);box-shadow:var(--sb-shadow);
@@ -40,7 +40,7 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 .site-banner__brand:hover{color:var(--sb-ink)}
 /* The name, stacked: MISOGI in extra-bold over MODEL in regular, the second line spaced out to the
    first's width exactly (0.036 em between its letters, the last letter's share given back). */
-.site-banner__word{display:flex;flex-direction:column;align-items:flex-start;font-size:20px;line-height:.9;
+.site-banner__word{font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:flex-start;font-size:20px;line-height:.9;
   text-transform:uppercase;letter-spacing:0;white-space:nowrap;
   transform:translateY(.03em)}   /* capitals leave the line's descender room empty: a hair lower, the letters sit centred */
 .site-banner__word > span:first-child{font-weight:800}
@@ -200,3 +200,13 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 .cw:not(:has(.cw__opt:hover)):has(input[value=land-green]:checked) .cw__cap[data-cw=land-green],.cw:has(.cw__opt[data-cw=land-green]:hover) .cw__cap[data-cw=land-green],
 .cw:not(:has(.cw__opt:hover)):has(input[value=natural]:checked) .cw__cap[data-cw=natural],.cw:has(.cw__opt[data-cw=natural]:hover) .cw__cap[data-cw=natural],
 .cw:not(:has(.cw__opt:hover)):has(input[value=bold]:checked) .cw__cap[data-cw=bold],.cw:has(.cw__opt[data-cw=bold]:hover) .cw__cap[data-cw=bold]{display:block}
+
+/* (21 Dec) Archivo throughout: headings in its condensed cut, like trail signs; text at its normal width.
+   (body h1 outranks a page's own h1{font:…}, which would otherwise reset the width.) The logo's
+   wordmark stays in Inter: it's part of the logo. */
+body h1, body h2{font-stretch:75%; letter-spacing:-.01em !important}   /* condensed Archivo is already tight: no squeezing */
+
+/* (21 Dec) You are here: the page's own link underlined in orange, and Start designing as an outline in the studio */
+.site-banner__link[aria-current="page"],.site-menu__link[aria-current="page"]{color:var(--sb-ink,#0B0E12);font-weight:600;text-decoration:underline;
+  text-decoration-color:var(--accent,#E4572E);text-decoration-thickness:2px;text-underline-offset:8px}
+.cta[aria-current="page"],.cta[aria-current="page"]:hover{background:#FFFFFF;color:var(--cta-accent,#E4572E);border-color:var(--cta-accent,#E4572E);box-shadow:none;animation:none}

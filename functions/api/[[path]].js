@@ -140,7 +140,7 @@ async function newsletter(request, env) {
 /* ---- (2 Dec) Every email in one layout, a receipt card: the logo, then a white card whose coloured band
    says who it's for. Orange: to a customer. Navy (the site's blue): to you. Everything passed in is
    HTML already: escape what came from anyone else before it gets here. ---- */
-const MAIL_FONT = "Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif", MAIL_INK = "#14181D", MAIL_MUTED = "#5B6470", MAIL_LINE = "#E6E2DA", MAIL_STONE = "#F4F1EA";
+const MAIL_FONT = "Archivo,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif", MAIL_INK = "#14181D", MAIL_MUTED = "#5B6470", MAIL_LINE = "#E6E2DA", MAIL_STONE = "#F4F1EA";
 export const MAIL_TONES = { customer: { band: "#E4572E", kick: "#FFE6DC", bg: "topo.jpg" }, you: { band: "#0E1828", kick: "#9FB3CC", bg: "topo-blue.jpg" } };
 // the live site's, so they show from Preview too. (2 Dec) The logo is see-through, 30% bigger (195 px), its
 // mountain standing on the card's band; behind the card, the footer's contour lines in orange (repeats down;
@@ -151,7 +151,7 @@ const EMAIL_LOGO = "https://misogimodel.com/images/email/logo-clear.png", EMAIL_
 export const mailDate = (when) => new Date(when || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 export function cardEmail({ tone, kicker, date, title, body, footer, preheader = "" }) {
   const F = MAIL_FONT, t = MAIL_TONES[tone] || MAIL_TONES.customer, bg = EMAIL_IMG + t.bg, bgCss = `${MAIL_STONE};background-image:url(${bg});background-position:center top;background-size:1600px auto;background-repeat:repeat-y`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="format-detection" content="telephone=no,address=no,email=no,date=no"><title>${title}</title>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="format-detection" content="telephone=no,address=no,email=no,date=no"><title>${title}</title><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 <style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:20px!important;padding-right:20px!important}.pic{width:96px!important}.half{display:block!important;width:100%!important;padding-bottom:14px!important}}</style></head>
 <body style="margin:0;padding:0;background-color:${bgCss}">${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>` : ""}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${bg}" style="background-color:${bgCss}" bgcolor="${MAIL_STONE}"><tr><td align="center" style="padding:24px 10px">
@@ -160,7 +160,7 @@ export function cardEmail({ tone, kicker, date, title, body, footer, preheader =
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr><td class="pad" bgcolor="${t.band}" style="background:${t.band};padding:22px 32px;border-radius:16px 16px 0 0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px"><tr><td style="font:600 13px/18px ${F};color:${t.kick}">${kicker}</td><td style="text-align:right;font:600 13px/18px ${F};color:${t.kick};white-space:nowrap">${date || ""}</td></tr></table>
-<h1 style="margin:0;font:800 26px/32px ${F};color:#ffffff">${title}</h1></td></tr>
+<h1 style="margin:0;font:800 28px/32px ${F};font-stretch:75%;color:#ffffff">${title}</h1></td></tr>
 <tr><td class="pad" style="padding:22px 32px 26px;font:400 15px/24px ${F};color:${MAIL_INK}">${body}</td></tr>
 <tr><td class="pad" style="padding:22px 32px 28px;border-top:1px solid ${MAIL_LINE};font:400 13px/20px ${F};color:${MAIL_MUTED}">${footer}</td></tr>
 </table></td></tr></table></td></tr></table></body></html>`;
@@ -887,9 +887,10 @@ async function unsubscribeLink(env, origin, email) {
 function page(status, title, body) {
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${esc(title)}: misogimodel</title>
-<style>body{margin:0;background:#F4F4F5;color:#0B0E12;font:16px/1.55 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#F4F4F5;color:#0B0E12;font:16px/1.55 Archivo,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 main{max-width:520px;margin:12vh auto 0;padding:40px 32px;background:#FFFFFF;border-radius:20px;box-sizing:border-box}
-h1{margin:0 0 12px;font-size:28px;letter-spacing:-.02em;line-height:1.2}p{margin:0 0 20px;color:#5B6470}
+h1{margin:0 0 12px;font-size:30px;font-stretch:75%;letter-spacing:-.01em;line-height:1.1}p{margin:0 0 20px;color:#5B6470}
 button,.home{display:inline-block;padding:12px 22px;border:0;border-radius:999px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 button{background:#E4572E;color:#FFFFFF}.home{color:#E4572E;padding-left:0}
 @media (max-width:560px){main{margin:16px;padding:28px 22px}}</style></head>

@@ -11,9 +11,9 @@
 <script>/* (26 Nov) the preview site wears the black icon, the live site the orange one (as the server tells them apart) */(function(){var h=location.hostname;if(/^[^.]+\.[^.]+\.pages\.dev$/.test(h)||/^(localhost|127\.)/.test(h)||location.protocol==="file:")document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]').forEach(function(l){l.setAttribute("href",l.getAttribute("href").replace(/\.png$/,"-preview.png"));});})();</script>
 <link rel="stylesheet" href="/site.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&amp;family=Inter:wght@400;600;800&amp;display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#FFFFFF;color:#0B0E12;font-family:Inter,system-ui,sans-serif}
+body{margin:0;background:#FFFFFF;color:#0B0E12;font-family:Archivo,system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:48px 24px 80px}
 h1{margin:0;font-size:clamp(34px,5vw,48px);letter-spacing:-0.03em;line-height:1.05}
 .updated{margin:12px 0 0;font-size:14px;color:#5B6470}
@@ -366,5 +366,6 @@ h1{margin:0;font-size:clamp(34px,5vw,48px);letter-spacing:-0.03em;line-height:1.
 })();
 </script>
 <!-- /banner-contours -->
+<script src="/banner-here.js" defer></script>
 </body>
 </html>
