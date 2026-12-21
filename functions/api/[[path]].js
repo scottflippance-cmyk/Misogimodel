@@ -891,7 +891,7 @@ function page(status, title, body) {
 <style>body{margin:0;background:#F4F4F5;color:#0B0E12;font:16px/1.55 Archivo,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 main{max-width:520px;margin:12vh auto 0;padding:40px 32px;background:#FFFFFF;border-radius:20px;box-sizing:border-box}
 h1{margin:0 0 12px;font-size:30px;font-stretch:75%;letter-spacing:-.01em;line-height:1.1}p{margin:0 0 20px;color:#5B6470}
-button,.home{display:inline-block;padding:12px 22px;border:0;border-radius:999px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+button,.home{display:inline-block;padding:12px 22px;border:0;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 button{background:#E4572E;color:#FFFFFF}.home{color:#E4572E;padding-left:0}
 @media (max-width:560px){main{margin:16px;padding:28px 22px}}</style></head>
 <body><main>${body}</main></body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } });

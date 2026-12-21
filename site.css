@@ -96,7 +96,7 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
    straight edge. */
 @property --cta-angle{syntax:'<angle>';inherits:false;initial-value:0deg}
 .cta{--cta-accent:var(--accent,#E4572E);--cta-sheen:linear-gradient(135deg,color-mix(in srgb,var(--cta-accent) 75%,#FFFFFF),var(--cta-accent) 60%,color-mix(in srgb,var(--cta-accent) 80%,#000000));
-  display:inline-block;color:#FFFFFF;text-decoration:none;font-weight:600;border-radius:999px;
+  display:inline-block;color:#FFFFFF;text-decoration:none;font-weight:600;border-radius:8px;   /* (21 Dec) squared corners on every button */
   border:2px solid transparent;background:var(--cta-sheen) border-box;box-shadow:none;
   transition:box-shadow .25s ease}
 .cta:hover{color:#FFFFFF;

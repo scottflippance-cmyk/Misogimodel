@@ -394,8 +394,8 @@ body:not(.none) #panelMap #findBlock{padding-bottom:0}
 body:not(.none) #panelMap #buildBlock{padding-top:0}
 #findBlock > h2{margin-bottom:4px}
 .vh{position:absolute !important; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
-.start-tabs{display:flex; background:var(--panel-2); border-radius:999px; padding:4px; margin:0 0 14px}
-.start-tabs button{flex:1; border:0; background:transparent; border-radius:999px; padding:9px; font:inherit; font-size:13.5px; font-weight:600; color:var(--muted); cursor:pointer; margin:0}
+.start-tabs{display:flex; background:var(--panel-2); border-radius:10px; padding:4px; margin:0 0 14px}
+.start-tabs button{flex:1; border:0; background:transparent; border-radius:7px; padding:9px; font:inherit; font-size:13.5px; font-weight:600; color:var(--muted); cursor:pointer; margin:0}
 .start-tabs button[aria-selected="true"]{background:var(--panel); color:var(--heading); box-shadow:0 1px 3px rgba(0,0,0,.08)}
 #findBlock[data-tab="route"] #findSearch, #findBlock[data-tab="route"] #findHint, #findBlock[data-tab="route"] #results{display:none !important}
 #findBlock[data-tab="place"] #findRoute{display:none}
@@ -467,7 +467,7 @@ button:disabled{opacity:.45; cursor:not-allowed}
    whose light runs round it every 2.5 s, a pale tint of the accent rather than pure white (white
    read as a hard line down the straight end of a square-cornered button). In the accent of each
    look: orange in the light, amber in the dark. */
-button.primary, a.primary{border-radius:999px;            /* the same round ends as Start designing */
+button.primary, a.primary{border-radius:8px;              /* (21 Dec) squared corners, as Start designing */
   --cta-accent:var(--accent); --cta-sheen:linear-gradient(135deg,color-mix(in srgb,var(--cta-accent) 75%,#FFFFFF),var(--cta-accent) 60%,color-mix(in srgb,var(--cta-accent) 80%,#000000));
   color:var(--accent-ink); font-weight:600; border:2px solid transparent;
   background:var(--cta-sheen) border-box; box-shadow:none; transition:box-shadow .25s ease}
@@ -1136,7 +1136,7 @@ body:not(.none) .design-list li, body:not(.none) .design-list li.sel{background:
 #extrasBlock .block.x-box > h2 .chev{display:none}
 /* the add or change button in a box's heading: a small pill on the right */
 .xpill{flex:none; display:inline-flex; align-items:center; gap:5px; border:1.5px solid var(--accent) !important; background:var(--panel) !important; color:var(--accent) !important;
-  border-radius:99px !important; padding:5px 12px 5px 10px !important; font:600 13px/1.2 inherit !important; width:auto !important; min-width:0 !important; margin:0 !important;
+  border-radius:8px !important; padding:5px 12px 5px 10px !important; font:600 13px/1.2 inherit !important; width:auto !important; min-width:0 !important; margin:0 !important;
   box-shadow:none !important; cursor:pointer; letter-spacing:0 !important}
 .xpill b{font-size:16px; line-height:1; font-weight:600}
 .xpill:disabled{opacity:.5; cursor:default}
@@ -1178,8 +1178,8 @@ body:not(.none) #panelView .scheme .nm{flex:none; font-size:13px; padding:0 2px}
 #lookTiles .xtile[data-x="trees"].on::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23E4572E' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M10 2.5 14 8h-2.2l3.2 4.5h-3V17h-4v-4.5h-3L8.2 8H6z'/%3E%3C/svg%3E")}
 #lookTiles .xtile[data-x="shape"]{cursor:default}
 body:not(.none) #lookTiles .xtile[data-x="shape"]:hover{border-color:transparent; background:var(--panel-2)}
-#lookTiles .lseg{display:inline-flex; margin-top:7px; padding:3px; gap:2px; border-radius:999px; background:var(--panel)}
-body:not(.none) #lookTiles .lseg button{border:0; margin:0; padding:4px 10px; min-width:0; border-radius:999px; background:transparent;
+#lookTiles .lseg{display:inline-flex; margin-top:7px; padding:3px; gap:2px; border-radius:8px; background:var(--panel)}
+body:not(.none) #lookTiles .lseg button{border:0; margin:0; padding:4px 10px; min-width:0; border-radius:6px; background:transparent;
   font-size:12px; font-weight:600; line-height:16px; color:var(--muted); cursor:pointer}
 body:not(.none) #lookTiles .lseg button[aria-pressed="true"]{background:var(--heading); color:#fff}
 body:not(.none) #lookTiles .lseg button:hover:not([aria-pressed="true"]){color:var(--heading)}
@@ -1198,7 +1198,7 @@ body.mode-view #mapTools{display:none !important}     /* on the model they'd onl
 html body:not(.none) #panelView{counter-reset:step}
 html body:not(.none) #panelView > .block > h2, html body:not(.none) #panelView > .block > h2 .sec-title{font:700 22px/1.15 Archivo,system-ui,sans-serif;font-stretch:80%;letter-spacing:0;color:var(--heading)}
 html body:not(.none) #panelView :is(#sizeBlock,#extrasBlock,#lookBlock,#printColBlock) > h2 .sec-title > span:first-child::before{
-  counter-increment:step;content:counter(step);display:inline-block;margin-right:10px;font-size:16px;vertical-align:.17em;line-height:1;font-stretch:100%;font-weight:700;color:var(--accent)}
+  counter-increment:step;content:counter(step);display:inline-block;margin-right:9px;font-size:inherit;vertical-align:baseline;line-height:inherit;font-stretch:inherit;font-weight:700;color:var(--accent)}   /* (21 Dec) the heading's own size and line: level with it, by construction */
 html body:not(.none) #panelView .sec-sub{display:none}
 html body:not(.none) #panelView :is(#extrasBlock,#lookBlock,#printColBlock,#printBlock){border-top:0}
 /* 1. sizes: option A */
@@ -1246,7 +1246,7 @@ html body:not(.none) #panelView .scheme[aria-pressed="true"] .nm .pr{background:
 /* sections: straight rules, not the rounded boxes' edges */
 html body:not(.none) #panelView > .block{border-radius:0}
 /* (21 Dec) one button shape everywhere: round ends, as Start designing and View basket */
-html body:not(.none) :is(#odKeep, #goSearch){border-radius:999px}
+html body:not(.none) :is(#odKeep, #goSearch, .xpill){border-radius:8px}
 html body .leaflet-container{font-family:inherit}   /* the map's own words in Archivo too, not Helvetica */
 html body:not(.none) #lookTiles > .snow-line{margin:0 0 6px;padding:6px 8px 10px 8px;background:transparent}
 /* the open icons: no heading of their own, just the list, and a quiet way to add another */
@@ -4572,32 +4572,40 @@ function buildScene(data, exag) {
   for (let i = 0; i < n * n; i++) pos.setY(i, yOf(data.grid[i]));
   const rim = [];                                    // the edge the outline leaves, for the walls
   if (modelOutline !== "square") {
-    const P = pos.array, idx = geo.index.array, keep = [], uvIn = geo.attributes.uv.array, uvOut = [];
+    /* (21 Dec) Only the triangles the outline crosses are cut. One wholly inside is kept as it is, its
+       corners shared through vmap; one wholly beyond any one side is dropped. Cutting all ~700,000 and
+       welding every corner by its written-out position took about a second on each press of Hexagon. */
+    const P = pos.array, idx = geo.index.array, uvIn = geo.attributes.uv.array;
     const uvAt = (p) => [(p[0] + WORLD / 2) / WORLD, 1 - (p[2] + WORLD / 2) / WORLD];
-    for (let i = 0; i < idx.length; i += 3) {
-      const tri = [0, 1, 2].map((k) => { const j = idx[i + k] * 3; return [P[j], P[j + 1], P[j + 2]]; });
-      const poly = clipTriToOutline(tri);
-      for (let k = 1; k + 1 < poly.length; k++) {
-        for (const q of [poly[0], poly[k], poly[k + 1]]) { keep.push(q[0], q[1], q[2]); uvOut.push(...uvAt(q)); }
-      }
-      for (let k = 0; k < poly.length; k++) {        // edges lying on the outline become the rim
-        const a = poly[k], b = poly[(k + 1) % poly.length];
-        if (onOutline(a) && onOutline(b)) rim.push([a, b]);
-      }
-    }
-    // Weld the cut triangles back together: without shared corners every facet lights on its own
-    // and the ground looks like crazy paving.
-    const index = [], seen = new Map(), pos2 = [], uv2 = [];
-    for (let i = 0; i < keep.length; i += 3) {
-      const key = keep[i].toFixed(3) + "," + keep[i + 1].toFixed(3) + "," + keep[i + 2].toFixed(3);
+    const ring = outlineRing(), m = ring.length, nv = n * n;
+    const sideOf = (e, x, z) => { const a = ring[e], b = ring[(e + 1) % m]; return (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]); };
+    const outBits = new Uint8Array(nv);               // which sides each grid point is beyond, one bit a side
+    for (let v = 0; v < nv; v++) { let bits = 0; for (let e = 0; e < m; e++) if (sideOf(e, P[v * 3], P[v * 3 + 2]) < 0) bits |= 1 << e; outBits[v] = bits; }
+    const index = [], seen = new Map(), pos2 = [], uv2 = [], vmap = new Int32Array(nv).fill(-1);
+    let corners = 0;
+    const orig = (v) => {
+      let at = vmap[v];
+      if (at < 0) { at = vmap[v] = pos2.length / 3; pos2.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); uv2.push(...uvAt([P[v * 3], 0, P[v * 3 + 2]])); }
+      return at;
+    };
+    const cut = (q) => {                              // a new corner on the outline: welded to its twin from the next triangle
+      const key = q[0].toFixed(3) + "," + q[1].toFixed(3) + "," + q[2].toFixed(3);
       let at = seen.get(key);
-      if (at === undefined) {
-        at = pos2.length / 3;
-        pos2.push(keep[i], keep[i + 1], keep[i + 2]);
-        uv2.push(uvOut[(i / 3) * 2], uvOut[(i / 3) * 2 + 1]);
-        seen.set(key, at);
+      if (at === undefined) { at = pos2.length / 3; pos2.push(q[0], q[1], q[2]); uv2.push(...uvAt(q)); seen.set(key, at); }
+      return at;
+    };
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+      if (!(outBits[a] | outBits[b] | outBits[c])) { index.push(orig(a), orig(b), orig(c)); corners += 3; continue; }
+      if (outBits[a] & outBits[b] & outBits[c]) continue;          // all three beyond the same side
+      const tri = [a, b, c].map((v) => { const q = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]; q.vi = v; return q; });
+      const poly = clipTriToOutline(tri);
+      const at = poly.map((q) => (q.vi !== undefined ? orig(q.vi) : cut(q)));
+      for (let k = 1; k + 1 < poly.length; k++) { index.push(at[0], at[k], at[k + 1]); corners += 3; }
+      for (let k = 0; k < poly.length; k++) {        // edges lying on the outline become the rim
+        const p0 = poly[k], p1 = poly[(k + 1) % poly.length];
+        if (onOutline(p0) && onOutline(p1)) rim.push([p0, p1]);
       }
-      index.push(at);
     }
     geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos2, 3));
@@ -4606,7 +4614,7 @@ function buildScene(data, exag) {
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(groundNormals(data, n, yOf, pos2), 3));
     geo.userData.smoothNormals = true;
     t.outlineInfo = { shape: modelOutline, sides: outlineRing().length, points: pos2.length / 3,
-                      triangles: index.length / 3, welded: keep.length / 3 - pos2.length / 3, rim: rim.length };
+                      triangles: index.length / 3, welded: corners - pos2.length / 3, rim: rim.length };
     void uvIn;
   }
   if (!geo.userData.smoothNormals) {
@@ -6968,14 +6976,21 @@ document.querySelectorAll("#groundSeg button").forEach((b) => b.addEventListener
     : "Plain worldwide ground data, about 30 m between measurements. Many countries publish far finer national surveys, which show field banks, quarry benches and earthworks this cannot — the other choice uses them where they exist.";
   if (current) checkDirty();
 }));
+/* (21 Dec) The button changes the moment it's pressed; the model is rebuilt just after that's on screen.
+   Rebuilding first left the old choice showing for a second or more, so the press seemed not to land. */
+let shapeJob = 0;
 document.querySelectorAll("[data-outline]").forEach((b) => b.addEventListener("click", () => {
   modelOutline = b.dataset.outline;
   syncShapeButtons();
   syncTextControls();                   // the sides on offer changed: reseat or drop the texts
   renderTextList();                     // and the Add button follows the sides now free or full
   drawSelection();
-  if (current && exagOff()) setExag(exagWanted);   // a hexagon is narrower, so it may stand less tall
-  if (current) rebuild();
+  const job = ++shapeJob;
+  requestAnimationFrame(() => setTimeout(() => {
+    if (job !== shapeJob) return;       // pressed again meanwhile: only the last press is built
+    if (current && exagOff()) setExag(exagWanted);   // a hexagon is narrower, so it may stand less tall
+    if (current) rebuild();
+  }, 0));
 }));
 /* The shape lives on the map now, so the button shows which one is on. */
 function syncShapeButtons() {
@@ -10828,8 +10843,11 @@ function enforceParts(redraw) {
   show.scrub = P.shrubs;
   show.paths = P.paths; show.roads = P.roads;
   $("snowBlock").hidden = !P.snow; $("snowPick").hidden = !P.snow; $("treePick").hidden = !P.trees3d;
-  $("snowTile").hidden = !P.snow; $("treesTile").hidden = !P.trees3d; if (!P.snow) $("snowLine").hidden = true;
-  if (!P.snow) { snow.on = false; $("snowOn").checked = false; }
+  const rowOff = (k) => !!studioRowText && studioRowText["studio.row." + k] === "";
+  const snowOK = P.snow && !rowOff("snow"), treesOK = P.trees3d && !rowOff("trees");
+  $("snowTile").hidden = !snowOK; $("treesTile").hidden = !treesOK; if (!snowOK) $("snowLine").hidden = true;
+  if (!snowOK) { snow.on = false; $("snowOn").checked = false; }
+  if (!treesOK && P.trees3d) t3.checked = false;     // the row hidden: no trees, as when the part is off
   const changed = was !== JSON.stringify([show.water, show.woodland, show.scrub, show.paths, show.roads, t3.checked, snow.on]);
   if (redraw && changed) {
     syncGates(); if (printColUiReady) renderPrintSlots(); refreshOverlays(); setTimeout(syncMapTools, 0);
@@ -10841,6 +10859,13 @@ function enforceParts(redraw) {
 const STUDIO_TEXT = { size: "sizeBlock", extras: "extrasBlock", look: "lookBlock", relief: "shapeBlock", route: "routeBlock", icons: "iconsBlock",
   frame: "frameBlock", colours: "printColBlock", order: "printBlock" };
 function applyStudioText(t) {
+  studioRowText = Object.fromEntries(Object.entries(t).filter(([k, v]) => k.startsWith("studio.row.") && typeof v === "string"));
+  for (const [k, id] of [["shape", "shapeTile"], ["snow", "snowTile"], ["trees", "treesTile"]]) {
+    const v = studioRowText["studio.row." + k], b = $(id) && $(id).querySelector(":scope > b");
+    if (b && typeof v === "string" && v.trim()) b.textContent = v;
+  }
+  if ($("shapeTile")) $("shapeTile").hidden = studioRowText["studio.row.shape"] === "";
+  syncFrameBtn(); syncAddIcon(); syncFindPanels();   // the extras' rows, dressed again with these names
   for (const [k, id] of Object.entries(STUDIO_TEXT)) {
     const sp = $(id) && $(id).querySelector(".sec-toggle span"); if (!sp) continue;
     const title = t["studio." + k + ".title"], sub = t["studio." + k + ".sub"];
@@ -11306,7 +11331,7 @@ async function updateBuyTotal() {
 }
 function soonBuyTotal() { clearTimeout(buyTotalTimer); buyTotalTimer = setTimeout(updateBuyTotal, 120); }
 for (const ev of ["click", "input", "change", "pointerup", "keyup"]) document.addEventListener(ev, soonBuyTotal, true);
-setInterval(() => { if (!$("panelView").hidden && !document.hidden) updateBuyTotal(); }, 2000);   // and a design opened from a link, which changes with no click
+setInterval(() => { if (!$("panelView").hidden && !document.hidden) updateBuyTotal(); }, 1500);   // and a design opened from a link, which changes with no click
 
 $("odClose").addEventListener("click", closeOrder);
 $("odKeep").addEventListener("click", closeOrder);
@@ -11654,6 +11679,7 @@ function placeExtras() {
    just asked for, opened as soon as it's there (a route once its file has loaded, say). Something
    added another way (a route from the map step, a design opened from a link) stays shut. */
 var openExtra = null, wantOpen = null;
+var studioRowText = {};                              // (21 Dec) the rows' names and switches from the admin page
 var EXTRA = { route: { tile: "dropZone", block: "routeBlock" }, icon: { tile: "iconTile", block: "iconsBlock" }, frame: { tile: "frameBtn", block: "frameBlock" } };
 function hasExtra(k) { return (k === "route" ? !!route : k === "icon" ? icons.length > 0 : k === "frame" ? $("showFrame").checked : false); }
 function toggleExtra(k) { openExtra = openExtra === k ? null : k; syncExtraBoxes(); }
@@ -11692,6 +11718,12 @@ function dressTile(t, added, title, sub, price, k) {
     bin.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") go(e); });
     t.append(bin);
   }
+  // (21 Dec) the admin page's names for the row (Titles and text), and a row it hides isn't offered,
+  // unless this design already has it, so it can still be seen and taken off
+  const rk = "studio.row." + (k === "icon" ? "icons" : k), rt = studioRowText || {};
+  const named = rt[rk + (added ? ".added" : "")];
+  if (typeof named === "string" && named.trim()) title = named;
+  t.hidden = rt[rk] === "" && !added;
   b.replaceChildren(title, ...(added ? [Object.assign(document.createElement("span"), { className: "xchev" })] : []));
   s.textContent = sub;
   if (price != null) pr.textContent = price;
