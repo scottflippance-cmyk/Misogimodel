@@ -1198,9 +1198,9 @@ body.mode-view #mapTools{display:none !important}     /* on the model they'd onl
 html body:not(.none) #panelView{counter-reset:step}
 html body:not(.none) #panelView > .block > h2, html body:not(.none) #panelView > .block > h2 .sec-title{font:700 22px/1.15 Archivo,system-ui,sans-serif;font-stretch:80%;letter-spacing:0;color:var(--heading)}
 html body:not(.none) #panelView :is(#sizeBlock,#extrasBlock,#lookBlock,#printColBlock) > h2 .sec-title > span:first-child::before{
-  counter-increment:step;content:counter(step);display:inline-block;margin-right:10px;font-size:16px;font-stretch:100%;font-weight:700;color:var(--accent)}
+  counter-increment:step;content:counter(step);display:inline-block;margin-right:10px;font-size:16px;vertical-align:.17em;line-height:1;font-stretch:100%;font-weight:700;color:var(--accent)}
 html body:not(.none) #panelView .sec-sub{display:none}
-html body:not(.none) #panelView :is(#extrasBlock,#lookBlock,#printColBlock,#printBlock){border-top:1px solid var(--line)}
+html body:not(.none) #panelView :is(#extrasBlock,#lookBlock,#printColBlock,#printBlock){border-top:0}
 /* 1. sizes: option A */
 html body:not(.none) #sizeSeg button{background:var(--panel-2);border:1.5px solid transparent;border-radius:10px;color:var(--heading);position:relative}
 html body:not(.none) #sizeSeg button:hover:not(:disabled):not([aria-pressed="true"]){border-color:#C9CED4;background:var(--panel-2)}
@@ -1210,17 +1210,18 @@ html body:not(.none) #sizeSeg button[aria-pressed="true"] .price{background:#243
 html body:not(.none) #sizeSeg button[aria-pressed="true"]::after{content:"";position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;
   background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.6 2.6L14 7.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat;box-shadow:0 0 0 3px var(--panel)}
 /* 2 and 3. extras and look: rows, not tiles */
-html body:not(.none) :is(#extraTiles,#lookTiles){display:flex;flex-direction:column;gap:0;border-top:1px solid var(--line);margin-top:6px}
-html body:not(.none) :is(#extraTiles,#lookTiles) .xtile{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"t p x" "s p x";align-items:center;
-  column-gap:12px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 4px;color:var(--heading);min-height:0}
+html body:not(.none) :is(#extraTiles,#lookTiles){display:flex;flex-direction:column;gap:2px;border-top:0;margin-top:6px}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"t p x";align-items:center;
+  column-gap:12px;text-align:left;background:transparent;border:0;border-radius:8px;padding:11px 8px;color:var(--heading);min-height:0}
 html body:not(.none) :is(#extraTiles,#lookTiles) .xtile::before{display:none}
 html body:not(.none) :is(#extraTiles,#lookTiles) .xtile > b{grid-area:t;font-size:14.5px;font-weight:600}
-html body:not(.none) :is(#extraTiles,#lookTiles) .xtile > small:not(.pr){grid-area:s;font-size:12.5px;margin:1px 0 0}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile > small:not(.pr){display:none}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile .xchev{display:none}
 html body:not(.none) :is(#extraTiles,#lookTiles) .xtile > .pr{grid-area:p;background:transparent;padding:0;margin:0;font-size:14px;font-weight:500;color:var(--muted)}
 html body:not(.none) :is(#extraTiles,#lookTiles) .xtile > .bin{grid-area:x;position:static;inset:auto;margin:0;transform:none}
-html body:not(.none) :is(#extraTiles,#lookTiles) .xtile:hover:not(:disabled),html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.over{background:#F7F8F9;border-color:var(--line)}
-html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on,html body:not(.none) #extraTiles .xtile.open{background:transparent !important;color:var(--heading);border-color:var(--line) !important;padding:12px 4px}
-html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on > .pr,html body:not(.none) #extraTiles .xtile.open > .pr{color:var(--heading);font-weight:650;background:transparent !important}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile:hover:not(:disabled),html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.over{background:#F3F5F7;border-color:transparent}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on,html body:not(.none) #extraTiles .xtile.open{background:transparent !important;color:var(--heading);border-color:transparent !important;padding:11px 8px}
+html body:not(.none) #extraTiles .xtile.on > .pr,html body:not(.none) #extraTiles .xtile.open > .pr{color:var(--heading);font-weight:650;background:transparent !important}
 html body:not(.none) #extrasBlock > svg.x-outline{display:none}
 /* snow and trees: a switch in place of the words On and Off */
 html body:not(.none) #lookTiles .xtile[aria-pressed] > .pr{font-size:0;width:36px;height:22px;border-radius:999px;background:#C9CED4;position:relative;display:block}
@@ -1229,20 +1230,28 @@ html body:not(.none) #lookTiles .xtile[aria-pressed="true"] > .pr{background:#0F
 html body:not(.none) #lookTiles .xtile[aria-pressed="true"] > .pr::after{left:17px}
 html body:not(.none) #lookTiles #shapeTile .lseg{grid-area:p;margin:0}
 /* 4. colour ways: rows with the swatches on the right */
-html body:not(.none) #panelView .scheme-grid{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--line);margin-top:6px}
-html body:not(.none) #panelView .scheme{display:flex;flex-direction:row-reverse;align-items:center;gap:14px;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:11px 4px 11px 34px;position:relative}
-html body:not(.none) #panelView .scheme::before{content:"";position:absolute;left:6px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;border:1.5px solid #AEB5BD;box-sizing:border-box}
-html body:not(.none) #panelView .scheme[aria-pressed="true"]{background:#FBF6F4;border-color:var(--line)}
-html body:not(.none) #panelView .scheme[aria-pressed="true"]::before{border:5.5px solid var(--accent)}
-html body:not(.none) #panelView .scheme:hover:not([aria-pressed="true"]){background:#F7F8F9;border-color:var(--line)}
+html body:not(.none) #panelView .scheme-grid{display:flex;flex-direction:column;gap:8px;border-top:0;margin-top:8px}
+html body:not(.none) #panelView .scheme{display:flex;flex-direction:row-reverse;align-items:center;gap:14px;background:var(--panel-2);border:1.5px solid transparent;border-radius:10px;padding:12px 14px;position:relative}
+html body:not(.none) #panelView .scheme::before{display:none}
+html body:not(.none) #panelView .scheme:hover:not([aria-pressed="true"]){background:var(--panel-2);border:1.5px solid #C9CED4;border-radius:10px;padding:12px 14px}
 html body:not(.none) #panelView .scheme .bar{flex:0 0 76px;height:16px;border-radius:3px}
 html body:not(.none) #panelView .scheme .nm{flex:1;display:flex;justify-content:space-between;align-items:center;font-size:14.5px;font-weight:600;color:var(--heading)}
 html body:not(.none) #panelView .scheme .nm .pr{display:inline;margin:0;font-weight:500;color:var(--muted);font-size:14px;background:transparent;padding:0}
-html body:not(.none) #panelView .scheme[aria-pressed="true"]{padding:11px 4px 11px 34px;border:0;border-bottom:1px solid var(--line)}
-html body:not(.none) #panelView .scheme[aria-pressed="true"] .nm{color:var(--heading)}
+html body:not(.none) #panelView .scheme[aria-pressed="true"],html body:not(.none) #panelView .scheme[aria-pressed="true"]:hover{background:#0F1C24;border-color:#0F1C24;padding:12px 14px}
+html body:not(.none) #panelView .scheme[aria-pressed="true"] .nm{color:#FFFFFF}
+html body:not(.none) #panelView .scheme[aria-pressed="true"] .nm .pr{color:#B9C3CA}
+html body:not(.none) #panelView .scheme[aria-pressed="true"]::after{content:"";position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;
+  background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.6 2.6L14 7.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat;box-shadow:0 0 0 3px var(--panel)}
 html body:not(.none) #panelView .scheme[aria-pressed="true"] .nm .pr{background:transparent}
 /* sections: straight rules, not the rounded boxes' edges */
 html body:not(.none) #panelView > .block{border-radius:0}
+html body:not(.none) #lookTiles > .snow-line{margin:0 0 6px;padding:6px 8px 10px 8px;background:transparent}
+/* the open icons: no heading of their own, just the list, and a quiet way to add another */
+html body:not(.none) #iconsBlock.x-box > h2{display:none}
+html body:not(.none) #extrasBlock #iconsBlock.block.x-box{padding-top:2px !important;margin-top:0 !important}
+html body:not(.none) #iconsBlock.x-box #iconList{margin-top:0}
+html body:not(.none) #iconsBlock .icon-more{display:inline-block;margin:8px 0 0;padding:0;border:0;background:none;font:600 14px Archivo,system-ui,sans-serif;color:var(--accent);cursor:pointer}
+html body:not(.none) #iconsBlock .icon-more:hover{text-decoration:underline;text-underline-offset:3px}
 /* relief: a row like the others, not a grey box */
 html body:not(.none) #panelView #shapeBlock{background:transparent;border:0;border-radius:0;padding:12px 16px;margin-top:0}
 html body:not(.none) #panelView #shapeBlock #exagNum{border:1px solid var(--line);border-radius:4px;background:#FFFFFF}
@@ -1375,8 +1384,8 @@ html body:not(.none) #buyBtn:hover:not(:disabled){background:#CF4A23}
       <div class="extra-tiles" id="lookTiles" role="group" aria-label="Look">
         <div class="xtile" data-x="shape" id="shapeTile"><b>Shape</b>
           <span class="lseg" role="group" aria-label="Shape of the model"><button type="button" data-outline="square" aria-pressed="true">Square</button><button type="button" data-outline="hex" aria-pressed="false">Hex</button></span></div>
-        <button type="button" class="xtile" data-x="snow" id="snowTile" aria-pressed="false"><b>Snow</b><small>On the peaks</small><span class="pr">Off</span></button>
-        <button type="button" class="xtile" data-x="trees" id="treesTile" aria-pressed="false"><b>Trees</b><small>In 3D</small><span class="pr">Off</span></button>
+        <button type="button" class="xtile" data-x="snow" id="snowTile" aria-pressed="false"><b>Snow</b><span class="pr">Off</span></button>
+        <button type="button" class="xtile" data-x="trees" id="treesTile" aria-pressed="false"><b>Trees</b><span class="pr">Off</span></button>
       </div>
       <div class="snow-line" id="snowLine" hidden><b>Snow line</b>
         <input type="range" id="snowLevelLook" min="0" max="100" step="1" value="35" aria-label="How far down the snow comes"><output id="snowLevelOut">35%</output></div>
@@ -5029,13 +5038,17 @@ function printedConeOutline(sh) {
     if (y >= b && y <= t) r = Math.max(r, c.cone[0] * (t - y) / c.cone[1]); } return r; };
   for (let i = 0; i <= 400; i++) { const y = top * i / 400, r = ext(y); if (r >= 0) src.push([y, r]); }
   const tipY = top + dr / hr;
-  for (let i = 0; i <= 90; i++) {
-    const y = tipY * i / 90; let m = -1;
+  /* (21 Dec) 22 heights, closer together towards the tip where it rounds, and 14 sides: about the points the
+     old stacked cones had. At 90 heights and 24 sides each tree was ~2,200 points, and hundreds of them made
+     every frame of the studio slow. */
+  const N = 22;
+  for (let i = 0; i <= N; i++) {
+    const y = tipY * (1 - Math.pow(1 - i / N, 1.5)); let m = -1;
     for (const [y2, r2] of src) { const d = (y - y2) * hr; if (Math.abs(d) <= dr) m = Math.max(m, r2 + Math.sqrt(dr * dr - d * d)); }
     if (m > 0) pts.push(new THREE.Vector2(m, y));
   }
   pts.push(new THREE.Vector2(0, tipY));
-  return new THREE.LatheGeometry(pts, 24);
+  return new THREE.LatheGeometry(pts, 14);
 }
 function printedParts(sh) {
   if (sh.crowns.every((c) => c.cone)) return [Object.assign(leafPart(printedConeOutline(sh), { y: 0 }), { reach: crownReach(sh) })];
@@ -6292,7 +6305,7 @@ function syncFrameBtn() {
   if (b) {                                           // the Frame tile: added, it says what's on the frame, and opens it
     const fc = $("frameColour"), colour = fc && fc.selectedOptions[0] ? fc.selectedOptions[0].textContent : "Black";
     const n = typeof frameTexts !== "undefined" ? frameTexts.length : 0;
-    dressTile(b, on, on ? "Frame" : "Add frame", on ? colour + "\u00a0\u00a0 " + (n ? n + (n === 1 ? " line" : " lines") : "no text yet") : "Engraved text",
+    dressTile(b, on, on ? "Frame" : "Add a frame", on ? colour + "\u00a0\u00a0 " + (n ? n + (n === 1 ? " line" : " lines") : "no text yet") : "Engraved text",
               (EXTRA_PRICE && EXTRA_PRICE.frame) || "", "frame");
   }
   const part = $("frameTextPart");
@@ -7026,7 +7039,7 @@ function syncFindPanels() {
     }
   }
   const dz = $("dropZone");                          // the Route tile: added, it names the route and changes it
-  if (dz.dataset.x) dressTile(dz, !!route, route ? "Route" : "Add route", route ? (route.name || "Route added") : "A GPX file", null, "route");
+  if (dz.dataset.x) dressTile(dz, !!route, route ? "GPX route" : "Add a GPX route", "", null, "route");
   $("gpxInfo").hidden = !route;
   syncExtras();
   $("findSearch").hidden = false;
@@ -9093,7 +9106,7 @@ function syncAddIcon() {
   b.innerHTML = full ? (MAX_ICONS + " of " + MAX_ICONS + " added") : "<b>+</b> Add icon";
   b.title = full ? "A model can carry up to " + MAX_ICONS + " icons" : "";
   const t = $("iconTile");                           // the Icons tile: added, it says how many, and opens them
-  if (t) dressTile(t, icons.length > 0, icons.length ? "Icons" : "Add icon", icons.length ? icons.length + " added" : "Drag into place", null, "icon");
+  if (t) dressTile(t, icons.length > 0, icons.length ? "Icons" : "Add icons", "", null, "icon");
   syncExtras();
 }
 function setIcons(list) { icons.length = 0; icons.push(...list); selIconId = null; iconsChanged(); }
@@ -11275,7 +11288,9 @@ $("buyBtn").addEventListener("click", openOrder);
 var buyTotalSig = "", buyTotalTimer = 0;   // var and a function below: noteChange can run before this point
 async function updateBuyTotal() {
   const b = $("buyBtn"); if (!b) return;
-  let sig; try { sig = JSON.stringify(collectState()); } catch (e) { return; }
+  // (21 Dec) only what the price reads, not the whole design: the full design (route, painting) on every click was wasted work
+  let sig; try { sig = JSON.stringify({ frame: Object.assign({ show: $("showFrame").checked, outline: modelOutline, texts: frameTexts.map((x) => ({ text: x.text, side: x.side })) }, frameVals),
+    route: route ? 1 : null, icons: icons.map(() => 0), print: { on: printCols.on, scheme: printCols.scheme } }); } catch (e) { return; }
   if (sig === buyTotalSig) return;
   buyTotalSig = sig;
   try {
@@ -11290,7 +11305,7 @@ async function updateBuyTotal() {
 }
 function soonBuyTotal() { clearTimeout(buyTotalTimer); buyTotalTimer = setTimeout(updateBuyTotal, 120); }
 for (const ev of ["click", "input", "change", "pointerup", "keyup"]) document.addEventListener(ev, soonBuyTotal, true);
-setInterval(() => { if (!$("panelView").hidden && !document.hidden) updateBuyTotal(); }, 1500);   // and a design opened from a link, which changes with no click
+setInterval(() => { if (!$("panelView").hidden && !document.hidden) updateBuyTotal(); }, 2000);   // and a design opened from a link, which changes with no click
 
 $("odClose").addEventListener("click", closeOrder);
 $("odKeep").addEventListener("click", closeOrder);
@@ -11748,8 +11763,8 @@ placeExtras();                                       // icons belong to the 3D s
   const host = $("extraTiles"), dz = $("dropZone"), ai = $("addIcon"), fb = $("frameBtn");
   const it = document.createElement("div"); it.id = "iconTile"; it.setAttribute("role", "button"); it.tabIndex = 0;
   dz.dataset.x = "route"; it.dataset.x = "icon"; fb.dataset.x = "frame";
-  dz.innerHTML = '<b>Add route</b><small>A GPX file</small><span class="pr" id="routePrice"></span>';
-  it.innerHTML = '<b>Add icon</b><small>Drag into place</small><small class="pr" id="iconPrice"></small>';
+  dz.innerHTML = '<b>Add a GPX route</b><small></small><span class="pr" id="routePrice"></span>';
+  it.innerHTML = '<b>Add icons</b><small></small><small class="pr" id="iconPrice"></small>';
   for (const b of [dz, it]) { b.classList.add("xtile"); host.append(b); }
   fb.classList.add("xtile"); host.append(fb);
   // Icons: no icon yet, the tile adds one (and opens them); with some, it opens or closes them
@@ -11761,6 +11776,9 @@ placeExtras();                                       // icons belong to the 3D s
   $("iconsBlock").querySelector(":scope > h2").append(ai);
   $("frameBlock").querySelector(":scope > h2").append($("addFrameText"));
   placeExtras();                                     // what's added from the tiles sits right under them, then Look
+  $("snowTile").after($("snowLine"));                // (21 Dec) the snow line opens under Snow, as the frame's text does under Frame
+  const more = document.createElement("button"); more.type = "button"; more.className = "icon-more"; more.textContent = "+ Add another icon";
+  more.addEventListener("click", () => ai.click()); $("iconList").after(more);
   const so = $("sizeOut"); if (so) { so.classList.add("relief-size"); $("shapeBlock").append(so); }   // the model's size, under the Relief bar
   syncFrameBtn(); syncAddIcon(); syncFindPanels();
 })();
