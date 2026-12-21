@@ -11167,6 +11167,26 @@ setInterval(() => {
   if (Date.now() - idle.since >= 3000 && !(prebuilt && prebuilt.sig === sig && prebuilt.data === current)) startPrebuild();
 }, 1000);
 $("buyBtn").addEventListener("click", openOrder);
+/* (21 Dec) The running total on the button: "Add to basket for £69.00", priced exactly as the order
+   window prices it (same list, same rules), and kept up to date as the design changes. Anything that
+   changes the design starts with a click, a key, a slider or a drag, so it's checked after each of those. */
+var buyTotalSig = "", buyTotalTimer = 0;   // var and a function below: noteChange can run before this point
+async function updateBuyTotal() {
+  const b = $("buyBtn"); if (!b) return;
+  let sig; try { sig = JSON.stringify(collectState()); } catch (e) { return; }
+  if (sig === buyTotalSig) return;
+  buyTotalSig = sig;
+  try {
+    const { PRICING, itemFromDesign, priceItem, money } = await pricingModule();
+    if (sig !== buyTotalSig) return;                 // changed again while the prices loaded
+    const bill = priceItem(itemFromDesign(JSON.parse(sig)), PRICING);
+    b.textContent = Number.isFinite(bill.subtotal) ? "Add to basket for " + money(bill.subtotal, PRICING.currency) : "Add to basket";
+  } catch (e) { b.textContent = "Add to basket"; }
+}
+function soonBuyTotal() { clearTimeout(buyTotalTimer); buyTotalTimer = setTimeout(updateBuyTotal, 120); }
+for (const ev of ["click", "input", "change", "pointerup", "keyup"]) document.addEventListener(ev, soonBuyTotal, true);
+setInterval(() => { if (!$("panelView").hidden && !document.hidden) updateBuyTotal(); }, 1500);   // and a design opened from a link, which changes with no click
+
 $("odClose").addEventListener("click", closeOrder);
 $("odKeep").addEventListener("click", closeOrder);
 $("odPay").addEventListener("click", addToCart);
@@ -11418,6 +11438,7 @@ function syncHistoryButtons() {
   void history;                                      // nothing on screen reflects the history now
 }
 function noteChange() {                             // called after anything that alters the model
+  soonBuyTotal();
   if (history.applying || !placeChosen) return;
   let now;
   try { now = JSON.stringify(collectState()); } catch (e) { return; }
