@@ -210,3 +210,6 @@ body h1, body h2{font-stretch:75%; letter-spacing:-.01em !important}   /* conden
 .site-banner__link[aria-current="page"],.site-menu__link[aria-current="page"]{color:var(--sb-ink,#0B0E12);font-weight:600;text-decoration:underline;
   text-decoration-color:var(--accent,#E4572E);text-decoration-thickness:2px;text-underline-offset:8px}
 .cta[aria-current="page"],.cta[aria-current="page"]:hover{background:#FFFFFF;color:var(--cta-accent,#E4572E);border-color:var(--cta-accent,#E4572E);box-shadow:none;animation:none}
+
+/* (21 Dec) buttons, fields and menus take the page's font (Archivo); left alone, browsers draw them in Arial */
+button,input,select,textarea{font-family:inherit}
