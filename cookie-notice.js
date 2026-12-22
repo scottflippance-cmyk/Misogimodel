@@ -18,7 +18,7 @@
     const a = document.createElement("a"); a.href = "/cookies"; a.textContent = "About cookies"; a.style.cssText = "color:#FFFFFF;text-decoration:underline";
     p.append(a);
     const ok = document.createElement("button"); ok.type = "button"; ok.textContent = "OK";
-    ok.style.cssText = "flex:none;border:0;border-radius:999px;padding:9px 20px;background:#E4572E;color:#FFFFFF;font:600 14px Archivo,system-ui,sans-serif;cursor:pointer";
+    ok.style.cssText = "flex:none;border:0;border-radius:8px;padding:9px 20px;background:#E4572E;color:#FFFFFF;font:600 14px Archivo,system-ui,sans-serif;cursor:pointer";
     ok.onclick = () => { try { localStorage.setItem(SEEN, "1"); } catch (e) {} box.remove(); };
     box.append(p, ok);
     const put = () => document.body.append(box);
