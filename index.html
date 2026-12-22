@@ -159,7 +159,7 @@ body .hero__title{letter-spacing:-.015em !important}   /* the big headline takes
 .maker h2{margin:0 0 22px;font-size:clamp(32px,4vw,48px);line-height:1.02;font-weight:800;color:#0F1C24}
 .maker p{max-width:46ch;margin:0 0 18px;font-size:18px;line-height:1.55;color:#2E3A42}
 .maker .maker__sig{font-stretch:75%;font-weight:700;font-size:22px;color:#0F1C24;margin-top:28px}
-.maker__flag{display:inline-block;vertical-align:-1px;margin-right:10px;border-radius:2px;box-shadow:0 0 0 1px rgba(15,28,36,.12)}   /* (22 Dec) a small Union Jack in front of the signature */
+.maker__flag{display:inline-block;height:.71em;width:1.42em;vertical-align:baseline;margin-right:10px;border-radius:2px;box-shadow:0 0 0 1px rgba(15,28,36,.12)}   /* (22 Dec) a small Union Jack in front of the signature */
 .maker__facts{list-style:none;margin:8px 0 0;padding:0}
 .maker__facts li{border-top:2px solid #0F1C24;padding:16px 0 22px}
 .maker__facts li[hidden]{display:none}
@@ -379,6 +379,19 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 .cw:not(:has(.cw__opt:hover)):has(input[value=land-green]:checked) .cw__cap[data-cw=land-green],.cw:has(.cw__opt[data-cw=land-green]:hover) .cw__cap[data-cw=land-green],
 .cw:not(:has(.cw__opt:hover)):has(input[value=natural]:checked) .cw__cap[data-cw=natural],.cw:has(.cw__opt[data-cw=natural]:hover) .cw__cap[data-cw=natural],
 .cw:not(:has(.cw__opt:hover)):has(input[value=bold]:checked) .cw__cap[data-cw=bold],.cw:has(.cw__opt[data-cw=bold]:hover) .cw__cap[data-cw=bold]{display:block}
+
+/* (22 Dec) One rhythm down the homepage: the same space between one section's last line and the next one's
+   first, everywhere (2 x --sec). On a coloured band (How it works, the maker, the footer) half of it is inside
+   the band and half outside. The sections carry older spacing inline, hence the !important. */
+:root{--sec:88px;--hero-tail:56px}
+@media (max-width:820px){:root{--sec:52px;--hero-tail:48px}}
+.how .in{padding-top:calc(2 * var(--sec) - var(--hero-tail)) !important;padding-bottom:var(--sec) !important}
+section[aria-labelledby="why-h"],#sizes,#maker,#faq{padding-top:var(--sec) !important;padding-bottom:var(--sec) !important}
+section[aria-labelledby="why-h"] > :last-child,#sizes > :last-child,#faq > :last-child{margin-bottom:0 !important}
+.site-footer__top{padding-top:calc(var(--sec) + 15px) !important}   /* the newsletter title sits 15 px into its own line box */
+@media (min-width:821px){.maker__facts li:last-child{padding-bottom:0}}
+.maker__in > div > :last-child{margin-bottom:0}
+@media (min-width:821px){#maker{padding-bottom:calc(var(--sec) - 4px) !important}}   /* the signature's line box runs 4 px under its letters */
 </style>
 </head>
 <body>
