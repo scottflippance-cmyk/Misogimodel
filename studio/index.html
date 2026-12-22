@@ -5044,12 +5044,8 @@ const stemPart = (sh) => { const g = new THREE.CylinderGeometry(1, 1, trunkReach
 /* Smooth on screen, as they print (24 Nov): round crowns are true spheres, cones have 24 sides, and both
    are shaded smoothly; no lumps (the print never had them). */
 const crownGeo = (c) => c.cone ? new THREE.ConeGeometry(c.cone[0], c.cone[1], 24, 1) : new THREE.SphereGeometry(1, 20, 14);
-/* (21 Dec) On screen, each tree is drawn as it comes off the printer, not as the file describes it.
-   A 0.4 mm nozzle swells every edge by about its half-width and rounds every point, so stacked cones
-   print as one soft spike and lobes merge (Scott's Kilimanjaro print). The print file itself is unchanged:
-   these are the same shapes, at the same size and in the same place, swollen by PRINT_SWELL (the nozzle's
-   half-width, as a share of a typical 3 mm tree's radius) and smoothed. */
-const PRINT_SWELL = 0.13;
+/* (22 Dec) On screen, each tree is exactly the shape and size the print file gives it. Drawing them swollen
+   by the nozzle's width (21 Dec) made them read far bigger than Scott's Machame print, so that's gone. */
 /* how far a style's crowns reach from the trunk, measured on the shapes the file is made from, exactly as
    before (21 Dec): the trees' sizes, and so the print file, don't change with how they're drawn */
 const crownReachMemo = new Map();
@@ -5064,30 +5060,8 @@ function crownReach(sh) {
   crownReachMemo.set(sh, reach || 1);
   return reach || 1;
 }
-/* cones: the outline of the stacked cones, offset evenly by the swell (round tip and all), spun round */
-function printedConeOutline(sh) {
-  const dr = PRINT_SWELL, hr = sh.hr, top = treeTop(sh), src = [], pts = [new THREE.Vector2(0, 0)];
-  const ext = (y) => { let r = -1; for (const c of sh.crowns) { const b = c.y - c.cone[1] / 2, t = c.y + c.cone[1] / 2;
-    if (y >= b && y <= t) r = Math.max(r, c.cone[0] * (t - y) / c.cone[1]); } return r; };
-  for (let i = 0; i <= 400; i++) { const y = top * i / 400, r = ext(y); if (r >= 0) src.push([y, r]); }
-  const tipY = top + dr / hr;
-  /* (21 Dec) 22 heights, closer together towards the tip where it rounds, and 14 sides: about the points the
-     old stacked cones had. At 90 heights and 24 sides each tree was ~2,200 points, and hundreds of them made
-     every frame of the studio slow. */
-  const N = 22;
-  for (let i = 0; i <= N; i++) {
-    const y = tipY * (1 - Math.pow(1 - i / N, 1.5)); let m = -1;
-    for (const [y2, r2] of src) { const d = (y - y2) * hr; if (Math.abs(d) <= dr) m = Math.max(m, r2 + Math.sqrt(dr * dr - d * d)); }
-    if (m > 0) pts.push(new THREE.Vector2(m, y));
-  }
-  pts.push(new THREE.Vector2(0, tipY));
-  return new THREE.LatheGeometry(pts, 14);
-}
-function printedParts(sh) {
-  if (sh.crowns.every((c) => c.cone)) return [Object.assign(leafPart(printedConeOutline(sh), { y: 0 }), { reach: crownReach(sh) })];
-  return sh.crowns.map((c) => Object.assign(leafPart(c.cone ? new THREE.ConeGeometry(c.cone[0] + PRINT_SWELL, c.cone[1] + PRINT_SWELL / sh.hr, 24, 1) : new THREE.SphereGeometry(1, 20, 14),
-    c.cone ? c : Object.assign({}, c, { s: [c.s[0] + PRINT_SWELL, c.s[1] + PRINT_SWELL / sh.hr, c.s[2] + PRINT_SWELL] })), { reach: crownReach(sh) }));
-}
+/* the crowns as the print file makes them: the same cones and lobes, at the same size and in the same place */
+const printedParts = (sh) => sh.crowns.map((c) => Object.assign(leafPart(crownGeo(c), c), { reach: crownReach(sh) }));
 const TREE_STYLES = Object.fromEntries(Object.entries(TREE_SHAPES).map(([key, sh]) => [key, { hr: sh.hr, shape: sh,
   parts: () => [stemPart(sh), ...printedParts(sh)] }]));
 /* Winter: deciduous styles lose their leaves. Branches are small tapered cylinders,
@@ -5117,6 +5091,16 @@ const FOLIAGE = {
 };
 const treeOpts = { style: "mixed", foliage: "summer", density: 1 };   // full by default: no gaps
 /* Bushes: low, clustered and smaller than trees — built from several small lobes rather than one blob. */
+/* Is a crown of radius R (model units) at x, z wholly inside the model's outline, square or hex? */
+function crownOnModel(x, z, R) {
+  const ring = outlineRing();
+  for (let n = 0; n < ring.length; n++) {
+    const a = ring[n], b = ring[(n + 1) % ring.length], ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez);
+    const dIn = ((x - a[0]) * ez - (z - a[1]) * ex) / L, dO = ((0 - a[0]) * ez - (0 - a[1]) * ex) / L;   // the centre's side is inside
+    if ((dO >= 0 ? dIn : -dIn) < R) return false;
+  }
+  return true;
+}
 function plantTrees(pts, s, styleKey, data, vS) {
   const M = TREE_STYLES[styleKey], winter = treeOpts.foliage === "winter";
   const bare = winter && BARE_STYLES[styleKey];      // deciduous trees in winter: branches only
@@ -5144,20 +5128,22 @@ function plantTrees(pts, s, styleKey, data, vS) {
   let reach = 0;
   for (const pt of parts) {
     if (pt.role !== "leaf") continue;
-    if (pt.reach) { reach = Math.max(reach, pt.reach); continue; }   // drawn swollen as printed: sized by the shape it's printed from
+    if (pt.reach) { reach = Math.max(reach, pt.reach); continue; }   // the whole crown's reach, not one lobe's
     const pos = pt.geo.attributes.position;
     for (let i = 0; i < pos.count; i++) reach = Math.max(reach, Math.hypot(pos.getX(i), pos.getZ(i)));
   }
   reach = reach || 1;
   const mStem = new THREE.Matrix4(), trunkU = (TREE_TRUNK_MM / 2) * WORLD / frameVals.modelMM;
   const topU = M.shape ? treeTop(M.shape) : 1, hCap = TREE_MAX_H_MM * WORLD / frameVals.modelMM / topU;
-  pts.forEach(([x, z, rnd], i) => {
+  let i = 0;                                          // trees kept: those wholly on the model
+  pts.forEach(([x, z, rnd]) => {
     const base = TREE_BASE * treeBaseMul;
     // Sizes vary from 0.78 to 1.48 of the norm: enough of a mix to break up any pattern, while the
     // smallest tree is still wide enough to cover its own patch of ground.
     const k = 0.78 + 0.7 * rnd, r0 = s * 0.55 * k * base, h0 = r0 * M.hr * k * base;   // height in proportion to its width
     const h = h0 * treeScale, r = r0 * Math.sqrt(treeScale) / reach;   // taller trees get a little wider, in proportion
     const hT = Math.min(h, hCap);                     // none taller than TREE_MAX_H_MM: the tallest are squatter
+    if (!crownOnModel(x, z, r * reach)) return;       // (22 Dec) none hangs over the edge, on screen or in print
     if (three.featureStats) {                         // its printed width, for the readout and the checks
       const w = 2 * r * reach * frameVals.modelMM / WORLD, st = three.featureStats;
       st.treeMM = st.treeMM || { min: Infinity, max: 0, sum: 0, n: 0 };
@@ -5178,8 +5164,9 @@ function plantTrees(pts, s, styleKey, data, vS) {
     leaf.copy(pal[Math.floor(hash01(Math.floor(rnd * 1e6), 11, 5) * pal.length)]).multiplyScalar(0.85 + 0.3 * rnd).lerp(white, frost);
     bark.copy(trunkC).lerp(white, bare ? frost * 0.4 : 0);   // snow lies along bare branches
     parts.forEach((pt, j) => { meshes[j].setMatrixAt(i, pt.stem ? mStem : m); meshes[j].setColorAt(i, pt.role === "trunk" ? bark : leaf); });
+    i++;
   });
-  meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; });
+  meshes.forEach((mesh) => { mesh.count = i; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; });
   return meshes;
 }
 
@@ -5258,7 +5245,7 @@ async function buildFeatures3D(data) {
         plantTrees(pts, s, treeOpts.style, data, vT).forEach((mm) => t.featureGroup.add(mm));
       }
     }
-    t.featureStats.trees = pts.length;
+    t.featureStats.trees = t.treeList.length;           // those kept: none over the edge
   setTimeout(() => { try { updateTreeCountNote(); } catch (e) {} }, 0);   // tell the panel what that gave
     t.featureStats.style = treeOpts.style;
   }
