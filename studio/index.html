@@ -5061,6 +5061,9 @@ function crownReach(sh) {
   return reach || 1;
 }
 /* the crowns as the print file makes them: the same cones and lobes, at the same size and in the same place */
+/* (22 Dec) The studio draws trees 15% smaller than they print, by Scott's eye against the Machame print.
+   Screen only: the print file's trees, three.treeList, keep their full size. */
+const SCREEN_TREE_SCALE = 0.85;
 const printedParts = (sh) => sh.crowns.map((c) => Object.assign(leafPart(crownGeo(c), c), { reach: crownReach(sh) }));
 const TREE_STYLES = Object.fromEntries(Object.entries(TREE_SHAPES).map(([key, sh]) => [key, { hr: sh.hr, shape: sh,
   parts: () => [stemPart(sh), ...printedParts(sh)] }]));
@@ -5152,9 +5155,10 @@ function plantTrees(pts, s, styleKey, data, vS) {
     }
     p.set(x, three.geom.groundY(x, z) - 0.03, z);
     q.setFromAxisAngle(up, rnd * 6.283);
-    sc.set(r, hT, r);
+    const sv = SCREEN_TREE_SCALE;                     // drawn smaller; the print list below keeps r and hT
+    sc.set(r * sv, hT * sv, r * sv);
     m.compose(p, q, sc);
-    sc.set(trunkU, hT, trunkU);
+    sc.set(trunkU * sv, hT * sv, trunkU * sv);
     mStem.compose(p, q, sc);
     if (three.treeList) three.treeList.push({ style: styleKey, x, z, y: p.y, r, h: hT, a: rnd * 6.283 });
     const u = (x + WORLD / 2) / WORLD, v = (z + WORLD / 2) / WORLD;
