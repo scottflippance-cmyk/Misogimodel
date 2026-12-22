@@ -128,6 +128,7 @@ export const TEXT = [
   ["home.how.3.text", "Homepage", "How it works", "Step 3 text", "Your model is 3D-printed to order in the colours you pick, and posted to you."],
   ["home.sizes.title", "Homepage", "Sizes", "Title", "Pick your size."],
   ["home.sizes.sub", "Homepage", "Sizes", "Under the title", "Names for the days they remember."],
+  ["home.sizes.note", "Homepage", "Sizes", "Under the sizes", "A frame, icons and colours can be added in the studio.", "opt"],
   ["home.style.title", "Homepage", "Colours", "Title", "Pick your style."],
   ["home.style.sub", "Homepage", "Colours", "Under the title", "From a single quiet grey to every feature picked out."],
   ["home.misogi.title", "Homepage", "What is a misogi?", "Title", "What is a misogi?"],

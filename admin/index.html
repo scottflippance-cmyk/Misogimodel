@@ -1239,7 +1239,10 @@ function renderPrices() {
   sayEg();
   rule.classList.add("full");
   const del = group("Delivery", shipTable, rule); del.id = "delivery";
-  sec.append(group("Model sizes", ...sizes), group("Print colours", ...colours), group("Add-ons", ...extras), del);
+  const sizeGroup = group("Model sizes", ...sizes);
+  // (22 Dec) these are the prices the homepage shows too, as "From £X" beside each size; a size switched off isn't shown there
+  sizeGroup.querySelector("h3").after(el("p", { class: "sub home-note" }, "The homepage shows these too, as \u201cFrom \u00a3X\u201d beside each size. A size switched off here isn't shown there."));
+  sec.append(sizeGroup, group("Print colours", ...colours), group("Add-ons", ...extras), del);
 }
 
 /* ---- the panel down the right ---- */
