@@ -133,6 +133,19 @@ export const TEXT = [
   ["home.misogi.title", "Homepage", "What is a misogi?", "Title", "What is a misogi?"],
   ["home.misogi.p1", "Homepage", "What is a misogi?", "First paragraph", "A misogi is an extremely difficult challenge you set yourself each year: a tough ride, a long run, a brutal climb, a day you weren't sure you'd finish. It deserves more than a photo lost in your phone."],
   ["home.misogi.p2", "Homepage", "What is a misogi?", "Second paragraph", "We turn that story into a model to celebrate your success and remind you that you can do hard things."],
+  /* (22 Dec) The maker's story, above the questions. Sample words to start from: rewrite them in your own. */
+  ["home.maker.title", "Homepage", "The maker", "Title", "Made by one person, in Reading"],
+  ["home.maker.p1", "Homepage", "The maker", "First paragraph", "I'm Scott. I started Misogi Model to keep something real from my own hardest days in the hills, and now I make one for anyone who's earned theirs.", "opt"],
+  ["home.maker.p2", "Homepage", "The maker", "Second paragraph", "Every model is printed to order on my printers in Reading, layer by layer from survey data. I check each one by hand, trim anything the printer left behind, and pack it myself. If it isn't right, it doesn't leave.", "opt"],
+  ["home.maker.sig", "Homepage", "The maker", "Signed", "Scott, founder and maker", "opt"],
+  ["home.maker.f1", "Homepage", "The maker", "Point 1", "Printed to order", "opt"],
+  ["home.maker.f1.text", "Homepage", "The maker", "Point 1 text", "Nothing sits in a warehouse. Your model starts when you order it."],
+  ["home.maker.f2", "Homepage", "The maker", "Point 2", "Checked by hand", "opt"],
+  ["home.maker.f2.text", "Homepage", "The maker", "Point 2 text", "Every route, frame and tree looked over before it's packed."],
+  ["home.maker.f3", "Homepage", "The maker", "Point 3", "From survey data", "opt"],
+  ["home.maker.f3.text", "Homepage", "The maker", "Point 3 text", "National elevation surveys, the same data mapmakers use."],
+  ["home.maker.f4", "Homepage", "The maker", "Point 4", "Posted from Reading", "opt"],
+  ["home.maker.f4.text", "Homepage", "The maker", "Point 4 text", "Tracked, to anywhere in the UK."],
   ["home.faq.title", "Homepage", "Questions", "Title", "Questions."],
   ["home.news.title", "Homepage", "Newsletter", "Title", "Keep in the loop."],
   ["home.news.sub", "Homepage", "Newsletter", "Under the title", "Be the first to hear about new products, deals and updates."],
@@ -169,7 +182,7 @@ export const TEXT = [
   ["basket.ack.title", "Basket", "Acknowledgements", "Pop-up title", "Acknowledgements"],
   ["basket.ack.body", "Basket", "Acknowledgements", "Pop-up text (one point per line)", "Each model is printed to order for you, so small marks and layer lines are part of how it's made.\nThe ground is drawn from public map data, which can be out of date or simplified in places.\nBecause every model is made just for you, we can't take it back if you change your mind. If it arrives damaged or wrong, we'll put it right."],
 ].map(([key, page, group, label, text, kind]) => ({ key, page, group, label, text: text.replace(/\\u2011/g, "\u2011"),
-  optional: label === "Under the title" || label === "Grey line" || kind === "row",   // a studio row, like a grey line, can be left out
+  optional: label === "Under the title" || label === "Grey line" || kind === "row" || kind === "opt",   // a studio row, like a grey line, can be left out
   row: kind === "row",
   long: label.startsWith("Pop-up text") }));   // (26 Nov) a pop-up's text: several lines, up to 3000 characters   // the grey lines can be switched off: stored as ""
 const TEXT_BY_KEY = Object.fromEntries(TEXT.map((t) => [t.key, t]));

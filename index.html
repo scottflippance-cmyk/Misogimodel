@@ -153,6 +153,18 @@ body .hero__title{letter-spacing:-.015em !important}   /* the big headline takes
 .site-banner__link[aria-current="page"],.site-menu__link[aria-current="page"]{color:var(--sb-ink,#0B0E12);font-weight:600;text-decoration:underline;
   text-decoration-color:var(--accent,#E4572E);text-decoration-thickness:2px;text-underline-offset:8px}
 .cta[aria-current="page"],.cta[aria-current="page"]:hover{background:#FFFFFF;color:var(--cta-accent,#E4572E);border-color:var(--cta-accent,#E4572E);box-shadow:none;animation:none}
+/* (22 Dec) the maker's story: words on the left, four plain points on the right, on a pale stone band */
+.maker{background:#E7EAE6;padding:104px 24px}
+.maker__in{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:1.1fr .9fr;gap:72px;align-items:start}
+.maker h2{margin:0 0 22px;font-size:clamp(32px,4vw,48px);line-height:1.02;font-weight:800;color:#0F1C24}
+.maker p{max-width:46ch;margin:0 0 18px;font-size:18px;line-height:1.55;color:#2E3A42}
+.maker .maker__sig{font-stretch:75%;font-weight:700;font-size:22px;color:#0F1C24;margin-top:28px}
+.maker__facts{list-style:none;margin:8px 0 0;padding:0}
+.maker__facts li{border-top:2px solid #0F1C24;padding:16px 0 22px}
+.maker__facts li[hidden]{display:none}
+.maker__facts b{display:block;font-size:19px;font-weight:700;color:#0F1C24;margin-bottom:4px}
+.maker__facts span{color:#3C4A52;font-size:16px;line-height:1.5}
+@media (max-width:820px){.maker{padding:72px 20px}.maker__in{grid-template-columns:1fr;gap:28px}}
 </style>
 <style id="site-chrome">
 /* Room for a scrollbar is kept on every page, scrolling or not, so the centred banner sits in the
@@ -480,6 +492,22 @@ html::-webkit-scrollbar-thumb:hover{background:#C9461F content-box}
 </div>
 </section>
 
+
+<!-- (22 Dec) The maker's story: every line is the admin page's (Titles and text, Homepage, The maker) -->
+<section class="maker" id="maker" aria-labelledby="maker-h"><div class="maker__in">
+  <div>
+    <h2 id="maker-h" data-text="home.maker.title">Made by one person, in Reading</h2>
+    <p data-text="home.maker.p1">I'm Scott. I started Misogi Model to keep something real from my own hardest days in the hills, and now I make one for anyone who's earned theirs.</p>
+    <p data-text="home.maker.p2">Every model is printed to order on my printers in Reading, layer by layer from survey data. I check each one by hand, trim anything the printer left behind, and pack it myself. If it isn't right, it doesn't leave.</p>
+    <p class="maker__sig" data-text="home.maker.sig">Scott, founder and maker</p>
+  </div>
+  <ul class="maker__facts">
+    <li data-text-group="home.maker.f1"><b data-text="home.maker.f1">Printed to order</b><span data-text="home.maker.f1.text">Nothing sits in a warehouse. Your model starts when you order it.</span></li>
+    <li data-text-group="home.maker.f2"><b data-text="home.maker.f2">Checked by hand</b><span data-text="home.maker.f2.text">Every route, frame and tree looked over before it's packed.</span></li>
+    <li data-text-group="home.maker.f3"><b data-text="home.maker.f3">From survey data</b><span data-text="home.maker.f3.text">National elevation surveys, the same data mapmakers use.</span></li>
+    <li data-text-group="home.maker.f4"><b data-text="home.maker.f4">Posted from Reading</b><span data-text="home.maker.f4.text">Tracked, to anywhere in the UK.</span></li>
+  </ul>
+</div></section>
 
 <section id="faq" style="max-width: 1200px; margin: 0 auto; padding: 104px 24px 96px">
 <h2 style="margin: 0 0 28px; font-size: clamp(32px, 4vw, 48px); letter-spacing: -0.03em; font-weight: 700" data-text="home.faq.title">Questions.</h2>

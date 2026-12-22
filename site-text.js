@@ -15,6 +15,7 @@
       if (w === "") { if (!/^H\d$/.test(el.tagName)) el.hidden = true; }   // a grey line switched off on the admin page (never a title)
       else if (typeof w === "string" && w.trim()) el.textContent = w;
     });
+    document.querySelectorAll("[data-text-group]").forEach((el) => { if (t[el.dataset.textGroup] === "") el.hidden = true; });   // (22 Dec) a point switched off: its whole line goes
   };
   got.then((v) => { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => put(v)); else put(v); });
 })();
