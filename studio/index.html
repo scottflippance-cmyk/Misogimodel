@@ -319,8 +319,15 @@ body:not(.none) #sizeSeg button small.tiles{font-size:10.5px}
 #saving i{width:14px;height:14px;border-radius:50%;border:2px solid #E4572E;border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* Paint your own: the button in Colours, and the bar over the model */
-.paint-open{display:flex; align-items:center; gap:12px; width:100%; margin:10px 0 0; padding:10px 12px; border:2px solid transparent; border-radius:12px; background:var(--panel-2); font:inherit; text-align:left; color:var(--text); cursor:pointer}
+.paint-open{display:flex; align-items:center; gap:12px; width:100%; margin:10px 0 0; padding:10px 12px; border:2px solid transparent; border-radius:10px; background:var(--panel-2); font:inherit; text-align:left; color:var(--text); cursor:pointer}
 .paint-open[hidden]{display:none}
+/* (22 Dec) arriving: it opens out under the colours, then a ring of orange glows out once; leaving: it folds away */
+@keyframes paint-open-in{from{max-height:0;opacity:0;margin-top:0;padding-top:0;padding-bottom:0;transform:translateY(-6px)}to{max-height:90px;opacity:1;transform:none}}
+@keyframes paint-open-glow{0%{box-shadow:0 0 0 0 rgba(228,87,46,.55)}70%{box-shadow:0 0 0 9px rgba(228,87,46,0)}100%{box-shadow:0 0 0 0 rgba(228,87,46,0)}}
+@keyframes paint-open-out{from{max-height:90px;opacity:1}to{max-height:0;opacity:0;margin-top:0;padding-top:0;padding-bottom:0}}
+.paint-open.paint-arriving{overflow:hidden;animation:paint-open-in .34s cubic-bezier(.2,.7,.2,1) both, paint-open-glow 1.1s .36s ease-out 1;border-color:var(--accent)}
+.paint-open.paint-leaving{overflow:hidden;animation:paint-open-out .24s ease-in both;pointer-events:none}
+.paint-open{transition:border-color .6s}
 .paint-open b{display:block; font-size:14px; color:var(--heading)} .paint-open small{display:block; font-size:12px; color:var(--muted)}
 .paint-open small[hidden]{display:none}
 .paint-open .ic, .paint-bar .pb-brush{width:40px; height:40px; border-radius:11px; background:var(--panel); display:flex; align-items:center; justify-content:center; flex:none; color:var(--text); border:2px solid transparent}
@@ -1245,6 +1252,22 @@ html body:not(.none) #panelView .scheme[aria-pressed="true"]::after{content:"";p
 html body:not(.none) #panelView .scheme[aria-pressed="true"] .nm .pr{background:transparent}
 /* sections: straight rules, not the rounded boxes' edges */
 html body:not(.none) #panelView > .block{border-radius:0}
+/* (22 Dec) every row under Add extras and Change the look: the same 54 px card as the sizes, light when off,
+   dark blue-black with the orange tick when on (added, or switched on). The tick says it, so no switch. */
+html body:not(.none) :is(#extraTiles,#lookTiles){gap:8px}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile,html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on,html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.open{
+  height:54px;min-height:54px;box-sizing:border-box;padding:0 14px !important;margin:0;background:var(--panel-2);border:1.5px solid transparent !important;border-radius:10px;position:relative;color:var(--heading)}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile:hover:not(.on),html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.over:not(.on){background:var(--panel-2);border-color:#C9CED4 !important}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on{background:#0F1C24 !important;border-color:#0F1C24 !important;color:#FFFFFF}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on > b{color:#FFFFFF}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on > .pr{color:#B9C3CA}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on > .bin{color:#FFFFFF;background:rgba(255,255,255,.1);border-color:transparent}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on > .bin:hover{background:rgba(255,255,255,.2)}
+html body:not(.none) :is(#extraTiles,#lookTiles) .xtile.on::after{content:"";position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;
+  background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.6 2.6L14 7.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat;box-shadow:0 0 0 3px var(--panel);z-index:1}
+html body:not(.none) #lookTiles :is(#snowTile,#treesTile) > .pr{display:none !important}
+html body:not(.none) #lookTiles #shapeTile .lseg{margin-top:0}
+html body:not(.none) #lookTiles > .snow-line{margin:-2px 0 2px}
 /* (21 Dec) one button shape everywhere: round ends, as Start designing and View basket */
 html body:not(.none) :is(#odKeep, #goSearch, .xpill){border-radius:8px}
 html body .leaflet-container{font-family:inherit}   /* the map's own words in Archivo too, not Helvetica */
@@ -5413,9 +5436,30 @@ function syncPaintButtons() {
   const sub = n ? n + (n === 1 ? " stroke" : " strokes") + " of your own paint" : PAINT_TEXT.sub;
   $("paintOpenSub").textContent = sub; $("paintOpenSub").hidden = !sub;
 }
+/* (22 Dec) Paint your own slides open, with a short orange glow, when a colour way other than Solid is picked,
+   and slides shut when Solid is picked again: so it's plain that it has just become available. The first
+   showing (opening the studio or a saved design) and reduced motion just show or hide it. */
+let paintShownOnce = false;
+function revealPaintOpen(on) {
+  const b = $("paintOpen"), was = !b.hidden && !b.classList.contains("paint-leaving");
+  if (on === was) return;
+  const still = !paintShownOnce || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  b.classList.remove("paint-arriving", "paint-leaving");
+  if (still) { b.hidden = !on; return; }
+  if (on) {
+    b.hidden = false; void b.offsetWidth; b.classList.add("paint-arriving");
+    setTimeout(() => { const r = b.getBoundingClientRect(), p = b.closest("#panelView") || document.documentElement, pr = p.getBoundingClientRect();
+      if (r.bottom > Math.min(pr.bottom, innerHeight)) b.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 120);
+    setTimeout(() => b.classList.remove("paint-arriving"), 1700);
+  } else {
+    b.classList.add("paint-leaving");
+    setTimeout(() => { if (b.classList.contains("paint-leaving")) { b.hidden = true; b.classList.remove("paint-leaving"); } }, 260);
+  }
+}
 function syncPaintOpen() {
   if (!$("paintOpen")) return;
-  $("paintOpen").hidden = !printCols.on;
+  revealPaintOpen(!!printCols.on);
+  if (current) paintShownOnce = true;
   if (paintOn && (!printCols.on || !inViewMode())) closePaint(false);
   if (paintOn) paintChips();
   syncPaintButtons();
