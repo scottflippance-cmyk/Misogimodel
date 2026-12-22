@@ -1252,7 +1252,7 @@ html body:not(.none) #panelView .scheme[aria-pressed="true"]::after{content:"";p
 html body:not(.none) #panelView .scheme[aria-pressed="true"] .nm .pr{background:transparent}
 /* sections: straight rules, not the rounded boxes' edges */
 html body:not(.none) #panelView > .block{border-radius:0}
-html body:not(.none) #printBlock #buyBtn{margin-top:10px}   /* (22 Dec) 10 px more between Your model and the button: 14 px in all */
+html body:not(.none) #printBlock #buyBtn{margin-top:5px}   /* (22 Dec) 5 px more between Your model and the button: 9 px in all */
 /* (22 Dec) every row under Add extras and Change the look: the same 54 px card as the sizes, light when off,
    dark blue-black with the orange tick when on (added, or switched on). The tick says it, so no switch. */
 html body:not(.none) :is(#extraTiles,#lookTiles){gap:8px}
@@ -5449,8 +5449,13 @@ function revealPaintOpen(on) {
   if (still) { b.hidden = !on; return; }
   if (on) {
     b.hidden = false; void b.offsetWidth; b.classList.add("paint-arriving");
-    setTimeout(() => { const r = b.getBoundingClientRect(), p = b.closest("#panelView") || document.documentElement, pr = p.getBoundingClientRect();
-      if (r.bottom > Math.min(pr.bottom, innerHeight)) b.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 120);
+    // (22 Dec) once it has opened out, scroll the panel down so all of it is in view (nothing moves if it already is)
+    setTimeout(() => {
+      const p = b.closest("#panelView"), r = b.getBoundingClientRect();
+      if (!p) { b.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+      const pr = p.getBoundingClientRect(), bottom = Math.min(pr.bottom, innerHeight) - 16;
+      if (r.bottom > bottom) p.scrollBy({ top: r.bottom - bottom, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }, 380);
     setTimeout(() => b.classList.remove("paint-arriving"), 1700);
   } else {
     b.classList.add("paint-leaving");
