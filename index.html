@@ -419,6 +419,8 @@ section[aria-labelledby="why-h"] > :last-child,#sizes > :last-child,#faq > :last
 .sz__go{display:flex !important;flex:none;min-height:52px;box-sizing:border-box;align-items:center;justify-content:center;text-align:center}
 @media (max-width:820px){
   .sz{grid-template-columns:1fr;gap:16px;margin-top:28px}
+  .sz__view{overflow:visible;border-radius:0;background:none}.sz__img{border-radius:16px}
+  .sz__tag{position:static;display:inline-block;margin-top:8px;background:none;color:#5B6470;padding:0;font-size:13.5px}   /* on a phone: a caption under the picture, covering nothing */
   .sz__list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .sz__opt{grid-template-columns:1fr;padding:14px}.sz__opt b{font-size:17px}.sz__d{font-size:13.5px}.sz__pr{grid-row:auto;grid-column:1;font-size:16px}
 }
