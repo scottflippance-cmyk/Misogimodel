@@ -6172,7 +6172,7 @@ function setMode(mode) {
   // one set of layer controls, shown in whichever side panel is visible
   if (mode === "view") {                            // order = the order of the walk-through
     placeExtras();
-    if (wantOpen && typeof syncExtraBoxes === "function") syncExtraBoxes();   // a route dropped on the start panel opens its box now
+    if (typeof syncExtraBoxes === "function") syncExtraBoxes();   // a route dropped on the start panel opens its box now, and (31 Dec) an open row's window
   }
   if (typeof syncPaintOpen === "function") syncPaintOpen();   // painting belongs to the model view
   /* (Turning is done on the map itself now, so Rotation belongs to Customise alone.) */
@@ -10057,7 +10057,9 @@ function pinPlaces(W, t) {
     if (isMisogi()) put(PRINT_PARTS.WRAP, c + t / 2, "join", 1.2);
     else if (isExpedition(W)) {
       for (const f of (modelOutline === "hex" ? E.pinsHex : E.pinsSq)) put(f, c / 2, "model", 2.2);
-      if (joinSides(W, n).includes(s)) put(frameWrap(W), c + t / 2, "join", 1.2);
+      // (31 Dec) at the model's edge like the others, not mid-frame: its 10 mm frame has no room for a pin's
+      // 5.3 mm recess and line there (they broke out of the outside face). So it clamps both pieces and the model.
+      if (joinSides(W, n).includes(s)) put(frameWrap(W), c / 2, "join", 2.2);
     } else put(0.5, c / 2, "model", 2.2);
   }
   return out;
@@ -10214,7 +10216,7 @@ function modelSolid(S, data, W, z0, baseMM, mmPerM, liftMM, withFrame, t, cells)
       const gEdge = g(z0 + R.minEdge);
       if (gEdge > -R.depth) m = S(m.subtract(prismOf(S, S(outlineCS(S, W, 1).subtract(outlineCS(S, W, gEdge))), zLow, z0 + R.minEdge + 0.01)));
     } else {
-      for (const p of pinPlaces(W, t)) if (p.kind === "model") m = S(m.subtract(pinCutter(S, p.x, p.y, p.dir)));
+      for (const p of pinPlaces(W, t)) if (p.kind === "model" || isExpedition(W)) m = S(m.subtract(pinCutter(S, p.x, p.y, p.dir)));
     }
   }
   return m;
@@ -11763,11 +11765,40 @@ var openExtra = null, wantOpen = null;
 var studioRowText = {};                              // (21 Dec) the rows' names and switches from the admin page
 var EXTRA = { route: { tile: "dropZone", block: "routeBlock" }, icon: { tile: "iconTile", block: "iconsBlock" }, frame: { tile: "frameBtn", block: "frameBlock" } };
 function hasExtra(k) { return (k === "route" ? !!route : k === "icon" ? icons.length > 0 : k === "frame" ? $("showFrame").checked : false); }
-function toggleExtra(k) { openExtra = openExtra === k ? null : k; syncExtraBoxes(); }
+function toggleExtra(k) {
+  const was = openExtra; openExtra = openExtra === k ? null : k; syncExtraBoxes();
+  if (was === k && openExtra !== k) closeExtraWindow(k);   // shutting the row shuts its window over the model too
+}
+/* (31 Dec, Scott) A row opening, by being added or tapped, opens its editing window over the model as
+   well: the route's, the chosen (or newest) icon's, the chosen (or first) line of frame text's. */
+let extraWindowFor = null;
+function openExtraWindow(k) {
+  if (typeof inViewMode === "function" && !inViewMode()) return;   // before the model is up there is no window to open
+  if (k === "route" && typeof openRouteWindow === "function") openRouteWindow();
+  else if (k === "icon" && icons.length && typeof openIconWindow === "function") {
+    const id = icons.some((q) => q.id === selIconId) ? selIconId : icons[icons.length - 1].id;
+    openIconWindow(id);
+  } else if (k === "frame" && frameTexts.length && typeof openTextPopup === "function") {
+    const id = frameTexts.some((q) => q.id === selTextId) ? selTextId : frameTexts[0].id;
+    selectText(id); openTextPopup(id);
+  }
+}
+function closeExtraWindow(k) {
+  if (k === "route" && typeof closeRoutePopup === "function") closeRoutePopup();
+  else if (k === "icon" && typeof closeIconPopup === "function" && !$("iconWin").hidden) closeIconPopup();
+  else if (k === "frame" && typeof closeTextPopup === "function" && !$("textPop").hidden) closeTextPopup();
+}
 function syncExtraBoxes() {
   if (!EXTRA) return;                                // (early on, before the tiles are set up)
   if (wantOpen && hasExtra(wantOpen)) { openExtra = wantOpen; wantOpen = null; }
   if (openExtra && !hasExtra(openExtra)) openExtra = null;
+  if (openExtra !== extraWindowFor) {                // a row has just opened: its window too, once the model is up
+    if (!openExtra) extraWindowFor = null;
+    else if (typeof inViewMode !== "function" || inViewMode()) {
+      extraWindowFor = openExtra;
+      setTimeout(() => { if (openExtra === extraWindowFor) openExtraWindow(openExtra); }, 0);
+    }
+  }
   for (const [k, x] of Object.entries(EXTRA)) {
     const t = $(x.tile), b = $(x.block); if (!t || !b) continue;
     const open = openExtra === k;
