@@ -6079,6 +6079,7 @@ function frameDetails(t, u, topY, botY, th, wood) {
     const P3 = (q, y) => { const [x, z] = M(q[0], q[1]); return [x, y, z]; };
     const at = (s, along, out) => [s.J[0] + s.u[0] * along + s.o[0] * out, s.J[1] + s.u[1] * along + s.o[1] * out];
     for (const s of frameSides(W)) {
+      if (!s.joined) continue;                                                              // the hexagon Expedition: every other side
       const seg = (a, b) => pts.push(...a, ...b);
       seg(P3(at(s, -half, 0), topY + eps), P3(at(s, -half, t_), topY + eps));              // across the top
       const o = t_ + 0.05;                                                                  // just off the outside face
@@ -9705,16 +9706,20 @@ const PRINT_PARTS = {
      in the middle, which a join kept off-centre leaves whole. Its frame is 10 mm thick, so the dovetail
      is narrower than the Misogi's (3 mm of frame either side of the socket still). */
   EXPEDITION_MM: 250,
-  /* (31 Dec, Scott) the two pins holding the model sit near the corners, for strength: a tenth of the way
-     in on the square, 14 mm in on the hexagon's 125 mm sides; the join and the staples fit between */
+  /* (31 Dec, Scott) the two pins holding the model sit near the corners, for strength: on the square one a
+     tenth of the way in (by the join) and the other 2 in (50.8 mm) further in than its corner's tenth, so
+     about 7.6 cm from it; 14 mm in on the hexagon's 125 mm sides; the join and the staples fit between */
   EXP: { joinSq: 50, joinHex: 42,                   // mm along each side from its first corner (the side is 250 or 125 long)
-         pinsSq: [0.1, 0.9], pinsHex: [0.112, 0.888], // the two pins holding the model, as fractions of the side
-         staplesSq: 0.15, staplesHex: 38,           // staples: a fraction of the outside face either side of the middle / mm
-         dovetail: { root: 6.2, end: 11, len: 10.5, gap: 0.1, roof: 4 } }
+         pinsSq: [0.1, 0.6968], pinsHex: [0.112, 0.888], // the two pins holding the model, as fractions of the side
+         staplesSq: 0.12, staplesHex: 38,           // staples: a fraction of the outside face either side of the middle / mm
+         dovetail: { root: 6.2, end: 11, len: 10.5, gap: 0.1, roof: 4 },
+         hexJoins: [1, 3, 5] }                      // (31 Dec) the hexagon in 3 pieces of two corners: joins on every other side, the front whole
 };
 const isMisogi = () => frameVals.modelMM >= PRINT_PARTS.MISOGI_MM;
 const isExpedition = (W = frameVals.modelMM) => W >= PRINT_PARTS.EXPEDITION_MM && W < PRINT_PARTS.MISOGI_MM;
 const frameInPieces = () => frameVals.modelMM >= PRINT_PARTS.EXPEDITION_MM;   // the Expedition and the Misogi
+/* which sides of the outline have a frame join: every side, but on the Expedition's hexagon every other one */
+const joinSides = (W, n) => (isExpedition(W) && n === 6 ? PRINT_PARTS.EXP.hexJoins : [...Array(n).keys()]);
 /* how far along each side (a fraction) the frame's joins sit */
 const frameWrap = (W) => (W >= PRINT_PARTS.MISOGI_MM ? PRINT_PARTS.WRAP
   : modelOutline === "hex" ? PRINT_PARTS.EXP.joinHex / (W / 2) : PRINT_PARTS.EXP.joinSq / W);
@@ -10052,7 +10057,7 @@ function pinPlaces(W, t) {
     if (isMisogi()) put(PRINT_PARTS.WRAP, c + t / 2, "join", 1.2);
     else if (isExpedition(W)) {
       for (const f of (modelOutline === "hex" ? E.pinsHex : E.pinsSq)) put(f, c / 2, "model", 2.2);
-      put(frameWrap(W), c + t / 2, "join", 1.2);
+      if (joinSides(W, n).includes(s)) put(frameWrap(W), c + t / 2, "join", 1.2);
     } else put(0.5, c / 2, "model", 2.2);
   }
   return out;
@@ -10153,18 +10158,22 @@ function frameSides(W) {
   return ring.map((a, s) => { const b = ring[(s + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     const f = frameWrap(W);
-    return { a, b, L, u, o: [u[1], -u[0]], J: [a[0] + u[0] * L * f, a[1] + u[1] * L * f] }; });
+    return { a, b, L, u, o: [u[1], -u[0]], J: [a[0] + u[0] * L * f, a[1] + u[1] * L * f], joined: joinSides(W, n).includes(s) }; });
 }
 function frameSections(S, frame, W, Ht) {
   const { CrossSection } = manifoldLib, sides = frameSides(W), n = sides.length, P = PRINT_PARTS, out = [];
-  const J = (s) => sides[s].J;
-  const region = (k, shift) => {
-    const s0 = sides[k], s1 = sides[(k + 1) % n], j0 = J(k), j1 = J((k + 1) % n), far = 60;
+  const J = (s) => sides[s].J, js = sides.map((x, i) => i).filter((i) => sides[i].joined), m = js.length;
+  // section i runs from join js[i] round every corner up to join js[i + 1] (one corner, or two on the
+  // Expedition's hexagon)
+  const region = (i, shift) => {
+    const k0 = js[i], k1 = js[(i + 1) % m], s0 = sides[k0], s1 = sides[k1], j0 = J(k0), j1 = J(k1), far = 60;
     const p0 = [j0[0] + s0.u[0] * shift, j0[1] + s0.u[1] * shift], p1 = [j1[0] + s1.u[0] * shift, j1[1] + s1.u[1] * shift];
-    const v = s1.a, bis = [s0.o[0] + s1.o[0], s0.o[1] + s1.o[1]], bl = Math.hypot(...bis);
-    const poly = [[p0[0] - s0.o[0] * far, p0[1] - s0.o[1] * far], [p0[0] + s0.o[0] * far, p0[1] + s0.o[1] * far],
-                  [v[0] + bis[0] / bl * far * 2, v[1] + bis[1] / bl * far * 2],
-                  [p1[0] + s1.o[0] * far, p1[1] + s1.o[1] * far], [p1[0] - s1.o[0] * far, p1[1] - s1.o[1] * far]];
+    const poly = [[p0[0] - s0.o[0] * far, p0[1] - s0.o[1] * far], [p0[0] + s0.o[0] * far, p0[1] + s0.o[1] * far]];
+    for (let k = k0; k !== k1; k = (k + 1) % n) {     // out past each corner on the way, along its bisector
+      const a = sides[k], b = sides[(k + 1) % n], v = b.a, bis = [a.o[0] + b.o[0], a.o[1] + b.o[1]], bl = Math.hypot(...bis);
+      poly.push([v[0] + bis[0] / bl * far * 2, v[1] + bis[1] / bl * far * 2]);
+    }
+    poly.push([p1[0] + s1.o[0] * far, p1[1] + s1.o[1] * far], [p1[0] - s1.o[0] * far, p1[1] - s1.o[1] * far]);
     return S(new CrossSection([poly], "Positive"));
   };
   // the dovetail at join j: in side j's own terms (x along it from the join, y outward), a tail from the
@@ -10179,12 +10188,12 @@ function frameSections(S, frame, W, Ht) {
   const tail = (j) => prismOf(S, trap(j, lapEnd - 1, D.root - flare, lapEnd + D.len, D.end), 0, d);   // 1 mm back into its own half, to join it
   const socket = (j) => { const cs = S(trap(j, lapEnd, D.root, lapEnd + D.len, D.end).offset(D.gap, "Miter"));
     return S(prismOf(S, cs, -1, d + D.gap).add(tentOver(S, cs, d + D.gap, D.roof))); };
-  for (let k = 0; k < n; k++) {
-    const low = S(frame.intersect(prismOf(S, region(k, P.LAP_LEN / 2), -1, P.LAP_Z)));
-    const high = S(frame.intersect(prismOf(S, region(k, -P.LAP_LEN / 2), P.LAP_Z, Ht + 10)));
+  for (let i = 0; i < m; i++) {
+    const low = S(frame.intersect(prismOf(S, region(i, P.LAP_LEN / 2), -1, P.LAP_Z)));
+    const high = S(frame.intersect(prismOf(S, region(i, -P.LAP_LEN / 2), P.LAP_Z, Ht + 10)));
     // this section's bottom half ends past join k + 1, so the tail there is its own; its top half starts
     // at join k, over the last section's tail, so the socket there is cut from it
-    out.push(S(S(S(low.add(high)).add(tail((k + 1) % n))).subtract(socket(k))));
+    out.push(S(S(S(low.add(high)).add(tail(js[(i + 1) % m]))).subtract(socket(js[i]))));
   }
   return out;
 }

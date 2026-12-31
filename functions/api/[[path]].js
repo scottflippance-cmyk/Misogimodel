@@ -481,11 +481,11 @@ async function checkout(request, env) {
 
 /* What goes in the box besides the printed pieces, as the print file makes them: a pin for every
    side of a frame (one per join on the Misogi; on the Expedition two per side holding the model and
-   one at each join of its frame's pieces, from 31 Dec), a staple for every wall of a frame on the
+   one at each join of its frame's pieces, 4 square or 3 hexagon, from 31 Dec), a staple for every wall of a frame on the
    smaller sizes, and eight dowels for the Misogi's four tiles. */
 export function looseParts(f) {
   const mm = +(f && f.modelMM), misogi = mm >= 500, expedition = mm >= 250 && !misogi, sides = f && f.outline === "hex" ? 6 : 4;
-  const pins = f && f.show ? sides * (expedition ? 3 : 1) : 0, staples = staplesFor(f), dowels = misogi ? 8 : 0;
+  const pins = f && f.show ? (expedition ? sides * 2 + (sides === 6 ? 3 : 4) : sides) : 0, staples = staplesFor(f), dowels = misogi ? 8 : 0;
   const out = [];
   if (pins) out.push(pins + " pins");
   if (staples) out.push(staples + " staples");

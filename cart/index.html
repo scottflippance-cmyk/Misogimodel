@@ -536,8 +536,9 @@ function renderBox(items) {
     const list = $("boxFrame").querySelector(".part-list"); list.innerHTML = "";
     const sq = framed.filter((x) => !hex(x)).length, hx = f - sq;     // how many of each shape
     for (const [k, label] of [[sq, "Square"], [hx, "Hexagon"]]) { if (!k) continue; const li = document.createElement("li"); li.textContent = k + "\u00d7 " + label; list.append(li); }
-    // one on each side of every frame; the Expedition (31 Dec) two on each side and one at each join of its pieces
-    const pins = framed.reduce((t, x) => t + (hex(x) ? 6 : 4) * (exped(x) ? 3 : 1), 0);
+    // one on each side of every frame; the Expedition (31 Dec) two on each side and one at each join of its
+    // pieces (4 on the square, 3 on the hexagon): 12 or 15
+    const pins = framed.reduce((t, x) => t + (exped(x) ? (hex(x) ? 15 : 12) : hex(x) ? 6 : 4), 0);
     set("boxPins", pins + " locking pins", (expF === f ? "Two on each side of the frame, and one at each join." : expF ? "One on each side of the frame (two on the Expedition, and one at each of its joins)."
       : "One on each side of the frame.") + " Push into the frame, give it a quarter turn to the line, and it locks the frame to the model.");
     $("boxPins").querySelector("img").alt = "Two locking pins, one standing up and one lying on its side";
