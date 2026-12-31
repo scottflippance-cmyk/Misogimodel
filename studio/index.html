@@ -11251,10 +11251,22 @@ function printWorker() {
   PW.ready.catch((err) => { PW.state = "failed"; console.warn("print worker: making print files on the page instead (" + err.message + ")"); try { PW.w && PW.w.terminate(); } catch (e) {} });
   return PW.ready;
 }
+/* (31 Dec) A worker that stops answering is put down rather than waited on again: before, a stuck worker
+   cost 3 minutes, and a second ask (the design having moved on meanwhile) another 3, while "Finishing
+   your model..." sat there. Now, after 90 seconds, the worker is stopped and every print file for the
+   rest of the visit is made on the page, which takes a few seconds and can't silently stall. */
+function pwGiveUp(why) {
+  for (const j of PW.jobs.values()) j.no(new Error(why)); PW.jobs.clear();
+  if (PW.state === "failed" && !PW.w) return;          // put down already
+  try { PW.w && PW.w.terminate(); } catch (e) { /* already gone */ }
+  PW.w = null;
+  PW.state = "failed"; PW.ready = Promise.reject(new Error(why)); PW.ready.catch(() => {});
+  console.warn("print worker: stopped (" + why + "); making print files on the page from now on");
+}
 function pwAsk(msg, ms) {
   const id = ++PW.seq;
   return new Promise((ok, no) => {
-    const t = setTimeout(() => { PW.jobs.delete(id); no(new Error("the worker took too long")); }, ms || 180000);
+    const t = setTimeout(() => { PW.jobs.delete(id); no(new Error("the worker took too long")); pwGiveUp("the worker took too long"); }, ms || PW.timeoutMs || 90000);
     PW.jobs.set(id, { ok: (v) => { clearTimeout(t); ok(v); }, no: (e) => { clearTimeout(t); no(e); } });
     PW.w.postMessage({ ...msg, id });
   });
@@ -11434,9 +11446,12 @@ async function finishItem(P, made, big, before) {
 $("odCart").addEventListener("click", async (e) => {
   if (!finishing) return;
   e.preventDefault();
-  const a = $("odCart"), label = a.textContent; a.textContent = "Finishing your model…"; a.setAttribute("aria-disabled", "true");
+  const a = $("odCart"), label = a.textContent, t0 = Date.now(); a.setAttribute("aria-disabled", "true");
+  // (31 Dec) the seconds counting, so a long wait never looks like a stall
+  const tick = () => { const s = Math.round((Date.now() - t0) / 1000); a.textContent = "Finishing your model…" + (s >= 3 ? " " + s + "s" : ""); };
+  tick(); const timer = setInterval(tick, 1000);
   try { await finishing; location.href = a.href; } catch (err) { /* told already */ }
-  finally { a.textContent = label; a.removeAttribute("aria-disabled"); }
+  finally { clearInterval(timer); a.textContent = label; a.removeAttribute("aria-disabled"); }
 });
 /* (17 Dec) The print file is also made quietly in the background worker once the design has stayed the
    same for 3 seconds with nothing else going on, so it's usually ready before Your model is even opened.
