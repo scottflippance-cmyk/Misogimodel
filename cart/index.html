@@ -512,6 +512,7 @@ function renderBox(items) {
   const n = items.length, framed = items.filter((x) => x.item && x.item.frame);
   const hex = (x) => /^(Shape: )?Hexagon\b/i.test((x.facts || [])[0] || "");   // "Shape: Hexagon", or an older basket's "Hexagon, …"
   const big = (x) => x.item && x.item.sizeMM >= 500;
+  const exped = (x) => x.item && x.item.sizeMM >= 250 && x.item.sizeMM < 500;
   const set = (card, h, text) => { const c = $(card); c.querySelector("h3").textContent = h; c.querySelector(".part-text").textContent = text; };
   // the model(s)
   const extras = [items.some((x) => x.item && x.item.route) && "your route", items.some((x) => x.item && x.item.icons > 0) && "icons"].filter(Boolean);
@@ -527,15 +528,18 @@ function renderBox(items) {
   if (f) {
     let ft = (f === 1 && n === 1 ? "Printed to fit your model" : "Printed to fit your models")
       + ", with your own words along its sides. The frame\u2019s ledge supports the model and is secured in place with locking pins.";
-    const bigF = framed.filter(big).length;
+    const bigF = framed.filter(big).length, expF = framed.filter(exped).length;
     if (bigF) ft += bigF === 1 ? " The Misogi\u2019s frame comes in sections that lock together." : " The Misogi frames come in sections that lock together.";
+    if (expF) ft += expF === 1 ? " The Expedition\u2019s frame comes in corner pieces that lock together." : " The Expedition frames come in corner pieces that lock together.";
     set("boxFrame", f + (f === 1 ? " custom frame" : " custom frames"), ft);
     $("boxFrame").querySelector("img").alt = "A square frame and a hexagon frame";
     const list = $("boxFrame").querySelector(".part-list"); list.innerHTML = "";
     const sq = framed.filter((x) => !hex(x)).length, hx = f - sq;     // how many of each shape
     for (const [k, label] of [[sq, "Square"], [hx, "Hexagon"]]) { if (!k) continue; const li = document.createElement("li"); li.textContent = k + "\u00d7 " + label; list.append(li); }
-    const pins = framed.reduce((t, x) => t + (hex(x) ? 6 : 4), 0);     // one on each side of every frame
-    set("boxPins", pins + " locking pins", "One on each side of the frame. Push into the frame, give it a quarter turn to the line, and it locks the frame to the model.");
+    // one on each side of every frame; the Expedition (31 Dec) two on each side and one at each join of its pieces
+    const pins = framed.reduce((t, x) => t + (hex(x) ? 6 : 4) * (exped(x) ? 3 : 1), 0);
+    set("boxPins", pins + " locking pins", (expF === f ? "Two on each side of the frame, and one at each join." : expF ? "One on each side of the frame (two on the Expedition, and one at each of its joins)."
+      : "One on each side of the frame.") + " Push into the frame, give it a quarter turn to the line, and it locks the frame to the model.");
     $("boxPins").querySelector("img").alt = "Two locking pins, one standing up and one lying on its side";
   }
   // staples: one for each wall of a frame on the smaller sizes, as the print file makes them

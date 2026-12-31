@@ -6074,7 +6074,7 @@ function frameDetails(t, u, topY, botY, th, wood) {
     }
   }
   let joins = 0, seamColour = null, seams = [];
-  if (isMisogi()) {
+  if (frameInPieces()) {
     const pts = [], lapY = botY + mm(PRINT_PARTS.LAP_Z), half = PRINT_PARTS.LAP_LEN / 2, t_ = frameVals.t, eps = 0.01;
     const P3 = (q, y) => { const [x, z] = M(q[0], q[1]); return [x, y, z]; };
     const at = (s, along, out) => [s.J[0] + s.u[0] * along + s.o[0] * out, s.J[1] + s.u[1] * along + s.o[1] * out];
@@ -9666,8 +9666,9 @@ function modelXML(bodies, fil = filamentNumbers(bodies)) {
    The model and its frame print separately and are fitted together afterwards. The frame stands
    14 mm tall: a 3 mm ledge at its foot reaches 7 mm in under the model, which sits on it with
    0.3 mm to spare all round, and the frame's top lands level with the lowest ground. They are held
-   together by one small quarter-turn pin per side (or per join on the Misogi), pushed up from
-   underneath and turned with a coin until the slot meets a line moulded beside it.
+   together by one small quarter-turn pin per side (or per join on the Misogi; two per side near the
+   corners and one per join on the Expedition), pushed up from underneath and turned with a coin until
+   the slot meets a line moulded beside it.
 
    The Misogi (50 cm) is too big to print whole: its model is cut into four tiles, lined up by
    dowels in the faces where they meet, and its frame comes in one section per side. Each section
@@ -9696,9 +9697,27 @@ const PRINT_PARTS = {
   DOVETAIL: { root: 9, end: 16, len: 10.5, gap: 0.1, roof: 4 },
   RIDGE: { z0: 6.5, z1: 10.5, depth: 3, minEdge: 1 },   // the lip's underside slopes at 45° down to the wall (from 23 Nov), and the
                                                          // tile's edge under the groove is never thinner than minEdge
-  DOWEL: { r: 3, len: 20, holeR: 3.2, holeLen: 20.8, up: 5, at: [0.35, 0.7] }
+  DOWEL: { r: 3, len: 20, holeR: 3.2, holeLen: 20.8, up: 5, at: [0.35, 0.7] },
+  /* (31 Dec) The Expedition's frame (27 cm across) is bigger than the 25.6 cm bed, so it comes in pieces
+     too: one L per corner on the square, one per corner on the hexagon, joined like the Misogi's (half
+     lap, dovetail, a pin) but further along each side, so each piece has two real arms. Where the join
+     goes is set by what else is on the side: two pins holding the model, the staples, and the lettering
+     in the middle, which a join kept off-centre leaves whole. Its frame is 10 mm thick, so the dovetail
+     is narrower than the Misogi's (3 mm of frame either side of the socket still). */
+  EXPEDITION_MM: 250,
+  /* (31 Dec, Scott) the two pins holding the model sit near the corners, for strength: a tenth of the way
+     in on the square, 14 mm in on the hexagon's 125 mm sides; the join and the staples fit between */
+  EXP: { joinSq: 50, joinHex: 42,                   // mm along each side from its first corner (the side is 250 or 125 long)
+         pinsSq: [0.1, 0.9], pinsHex: [0.112, 0.888], // the two pins holding the model, as fractions of the side
+         staplesSq: 0.15, staplesHex: 38,           // staples: a fraction of the outside face either side of the middle / mm
+         dovetail: { root: 6.2, end: 11, len: 10.5, gap: 0.1, roof: 4 } }
 };
 const isMisogi = () => frameVals.modelMM >= PRINT_PARTS.MISOGI_MM;
+const isExpedition = (W = frameVals.modelMM) => W >= PRINT_PARTS.EXPEDITION_MM && W < PRINT_PARTS.MISOGI_MM;
+const frameInPieces = () => frameVals.modelMM >= PRINT_PARTS.EXPEDITION_MM;   // the Expedition and the Misogi
+/* how far along each side (a fraction) the frame's joins sit */
+const frameWrap = (W) => (W >= PRINT_PARTS.MISOGI_MM ? PRINT_PARTS.WRAP
+  : modelOutline === "hex" ? PRINT_PARTS.EXP.joinHex / (W / 2) : PRINT_PARTS.EXP.joinSq / W);
 /* The head's sloped top: how high it rises from the head's edge to the shaft, at headSlope° from flat.
    The recess in the frame has the same slope over it, so its ceiling prints without a bridge. It
    stops where the recess has to (HOLE.capZ, just under the model's floor), leaving a 0.3 mm ring flat. */
@@ -10021,14 +10040,20 @@ function textCap(O, R, I, L, t, Ht, pieces) {
 /* Where the pins go, and which way their lugs point going in. The smaller sizes take one in the
    middle of each side, on the line between model and frame; the Misogi one at each join, in the
    middle of the frame. */
+/* (31 Dec) The Expedition takes two pins on each side holding the model, near its corners, and one
+   more at each frame join. kind "model" pins go through the model's edge; "join" pins clamp two frame pieces. */
 function pinPlaces(W, t) {
-  const ring = outlineMM(W), n = ring.length, c = PRINT_PARTS.CLR, out = [];
+  const ring = outlineMM(W), n = ring.length, c = PRINT_PARTS.CLR, out = [], E = PRINT_PARTS.EXP;
   for (let s = 0; s < n; s++) {
     const a = ring[s], b = ring[(s + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], o = [u[1], -u[0]];   // along the side, and outward
-    const f = isMisogi() ? PRINT_PARTS.WRAP : 0.5, off = isMisogi() ? c + t / 2 : c / 2;
-    out.push({ x: a[0] + u[0] * L * f + o[0] * off, y: a[1] + u[1] * L * f + o[1] * off,
-               dir: Math.atan2(u[1], u[0]), side: s, inLen: isMisogi() ? 1.2 : 1.2, outLen: isMisogi() ? 1.2 : 2.2 });
+    const put = (f, off, kind, outLen) => out.push({ x: a[0] + u[0] * L * f + o[0] * off, y: a[1] + u[1] * L * f + o[1] * off,
+      dir: Math.atan2(u[1], u[0]), side: s, kind, inLen: 1.2, outLen });
+    if (isMisogi()) put(PRINT_PARTS.WRAP, c + t / 2, "join", 1.2);
+    else if (isExpedition(W)) {
+      for (const f of (modelOutline === "hex" ? E.pinsHex : E.pinsSq)) put(f, c / 2, "model", 2.2);
+      put(frameWrap(W), c + t / 2, "join", 1.2);
+    } else put(0.5, c / 2, "model", 2.2);
   }
   return out;
 }
@@ -10074,7 +10099,12 @@ const STAPLE = { leg: 2.3, hole: 2.4, legIn: 3.5, along: 2.8, holeAlong: 3.3, le
 const staplesOn = (W = frameVals.modelMM) => W < PRINT_PARTS.MISOGI_MM;
 /* One staple for each wall: two frames side by side share a wall's two staples. */
 const stapleCount = (W = frameVals.modelMM, outline = modelOutline) => (staplesOn(W) ? (outline === "hex" ? 6 : 4) : 0);
-function stapleSpots() { return [-1 / 4, 1 / 4]; }
+/* either side of the middle, as a fraction of the outside face Lo: a quarter, or on the Expedition (whose
+   corner pins and frame joins need the room) nearer the middle on the square, 38 mm out on the hexagon */
+function stapleSpots(W = frameVals.modelMM, Lo = 1) {
+  const E = PRINT_PARTS.EXP, f = !isExpedition(W) ? 1 / 4 : modelOutline === "hex" ? E.staplesHex / Lo : E.staplesSq;
+  return [-f, f];
+}
 /* Where the staples go, in print millimetres: on each side, measured along the frame's outside face
    from its middle (where the pin is), with the way along (u), the way out (o) and the point on the
    outside face itself. */
@@ -10086,7 +10116,7 @@ function staplePlaces(W, t) {
     const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], o = [u[1], -u[0]];
     const Lo = L + 2 * off * Math.tan(Math.PI / n);  // the outside face, longer by the corners
     const mid = [(a[0] + b[0]) / 2 + o[0] * off, (a[1] + b[1]) / 2 + o[1] * off];
-    stapleSpots().forEach((f) => out.push({ x: mid[0] + u[0] * f * Lo, y: mid[1] + u[1] * f * Lo, u, o, side: s,
+    stapleSpots(W, Lo).forEach((f) => out.push({ x: mid[0] + u[0] * f * Lo, y: mid[1] + u[1] * f * Lo, u, o, side: s,
                                             along: +(f * Lo).toFixed(2), pocket: f < 0 }));
   }
   return out;
@@ -10113,7 +10143,7 @@ function staplePart(S) {
                [-(c - h), T.bridgeH], [-(c - h), top - 0.6], [-(c - h) - 0.3, top], [-(c + h) + 0.3, top], [-(c + h), top - 0.6]];
   return S(S(new CrossSection([pts], "Positive")).extrude(T.along));
 }
-/* The Misogi's frame in sections: section k runs from just past corner k, along side k and round
+/* The Misogi's and the Expedition's frame in sections: section k runs from just past corner k, along side k and round
    corner k + 1, to just past it. Below the lap line its ends sit a half-lap further on, above it a
    half-lap further back, so at each join the next section's top half lies over this one's bottom. */
 /* The Misogi frame's sides and joins, in print millimetres: each side's start, length, the way along
@@ -10122,7 +10152,8 @@ function frameSides(W) {
   const ring = outlineMM(W), n = ring.length;
   return ring.map((a, s) => { const b = ring[(s + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
-    return { a, b, L, u, o: [u[1], -u[0]], J: [a[0] + u[0] * L * PRINT_PARTS.WRAP, a[1] + u[1] * L * PRINT_PARTS.WRAP] }; });
+    const f = frameWrap(W);
+    return { a, b, L, u, o: [u[1], -u[0]], J: [a[0] + u[0] * L * f, a[1] + u[1] * L * f] }; });
 }
 function frameSections(S, frame, W, Ht) {
   const { CrossSection } = manifoldLib, sides = frameSides(W), n = sides.length, P = PRINT_PARTS, out = [];
@@ -10138,7 +10169,7 @@ function frameSections(S, frame, W, Ht) {
   };
   // the dovetail at join j: in side j's own terms (x along it from the join, y outward), a tail from the
   // bottom half's end, and the socket it drops into in the next section
-  const D = P.DOVETAIL, d = frameVals.d, lapEnd = P.LAP_LEN / 2, mid = (PRINT_PARTS.CLR + frameVals.t - LEDGE_MM) / 2;
+  const D = isExpedition(W) ? P.EXP.dovetail : P.DOVETAIL, d = frameVals.d, lapEnd = P.LAP_LEN / 2, mid = (PRINT_PARTS.CLR + frameVals.t - LEDGE_MM) / 2;
   const at = (j, pts) => { const s = sides[j], o = J(j); return pts.map(([x, y]) => [o[0] + s.u[0] * x + s.o[0] * y, o[1] + s.u[1] * x + s.o[1] * y]); };
   const trap = (j, x0, w0, x1, w1) => { const p = at(j, [[x0, mid - w0 / 2], [x1, mid - w1 / 2], [x1, mid + w1 / 2], [x0, mid + w0 / 2]]);
     // anticlockwise, or the library reads it as nothing (side j's way out may be either hand)
@@ -10174,7 +10205,7 @@ function modelSolid(S, data, W, z0, baseMM, mmPerM, liftMM, withFrame, t, cells)
       const gEdge = g(z0 + R.minEdge);
       if (gEdge > -R.depth) m = S(m.subtract(prismOf(S, S(outlineCS(S, W, 1).subtract(outlineCS(S, W, gEdge))), zLow, z0 + R.minEdge + 0.01)));
     } else {
-      for (const p of pinPlaces(W, t)) m = S(m.subtract(pinCutter(S, p.x, p.y, p.dir)));
+      for (const p of pinPlaces(W, t)) if (p.kind === "model") m = S(m.subtract(pinCutter(S, p.x, p.y, p.dir)));
     }
   }
   return m;
@@ -10783,7 +10814,7 @@ async function buildPrintFile(opts) {
         if (lt.volume() > 0.01) g.bodies.push({ name: letters, tris: trisOf(lt), colour: ink });
         return g;
       };
-      if (isMisogi()) frameSections(S, frame, W, Ht).forEach((sec, i) => groups.push(piece("frame section " + (i + 1), sec, "lettering section " + (i + 1))));
+      if (frameInPieces()) frameSections(S, frame, W, Ht).forEach((sec, i) => groups.push(piece("frame section " + (i + 1), sec, "lettering section " + (i + 1))));
       else groups.push(piece("frame", frame, "lettering"));
       const pin = trisOf(pinPart(S)), np = pinPlaces(W, t).length, gap = 2 * PRINT_PARTS.PIN.headR + 4;
       groups.push({ name: "pins", bodies: [...Array(np).keys()].map((i) => ({ name: "pin " + (i + 1), colour: frameColour,
