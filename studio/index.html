@@ -1275,6 +1275,37 @@ html body .leaflet-container{font-family:inherit}   /* the map's own words in Ar
 html body:not(.none) #lookTiles > .snow-line{margin:0 0 6px;padding:6px 8px 10px 8px;background:transparent}
 /* the open icons: no heading of their own, just the list, and a quiet way to add another */
 html body:not(.none) #iconsBlock.x-box > h2{display:none}
+/* (31 Dec, Scott's option C) what's added, shown as itself: the route's profile and numbers, icon
+   tiles, the lettering in its font. One soft panel under each row, no orange borders. */
+html body:not(.none) #routeBlock.x-box > h2, html body:not(.none) #frameBlock.x-box > h2, html body:not(.none) #routeBlock #gpxInfo{display:none}
+html body:not(.none) :is(#routeList, #iconList, #frameTextList){list-style:none; margin:0; padding:0}
+html body:not(.none) #routeList > li.rc{display:block; background:var(--panel-2); border:0; border-radius:10px; padding:14px; cursor:default}
+.rc-name{font-size:13px; color:var(--muted)}
+.rc-prof{display:block; width:100%; height:64px; margin-top:6px}
+.rc-stats{display:flex; gap:22px; margin-top:10px}
+.rc-stats b{display:block; font-size:17px; font-weight:700; color:var(--ink)}
+.rc-stats span{font-size:12px; color:var(--muted)}
+.rc-bar, .plate-bar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px}
+html body:not(.none) .rc-btn, html body:not(.none) .plate-bar #addFrameText{background:#fff; border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:8px 12px; font-weight:600; font-size:13px; min-height:0; cursor:pointer}
+html body:not(.none) .rc-btn:hover, html body:not(.none) .plate-bar #addFrameText:hover{border-color:#E05A2B}
+html body:not(.none) #iconsBlock.x-box{background:var(--panel-2) !important; border-radius:10px; padding:14px !important; margin-top:8px !important}
+html body:not(.none) #iconList{display:flex; flex-wrap:wrap; gap:10px}
+html body:not(.none) #iconList > li.chip{width:52px; height:52px; padding:0; border-radius:12px; background:#fff; border:1px solid var(--line); display:grid; place-items:center; cursor:pointer; position:relative}
+html body:not(.none) #iconList > li.chip.sel{border:2px solid #E05A2B}
+html body:not(.none) #iconList > li.chip.add{border:1.5px dashed #C3C9D2; color:#E05A2B; font-size:22px; font-weight:600; background:transparent}
+html body:not(.none) #iconList > li.chip:focus-visible, html body:not(.none) #frameTextList > li.plate:focus-visible{outline:2px solid #E05A2B; outline-offset:2px}
+.xhint{margin:10px 0 0; font-size:12.5px; color:var(--muted)}
+.plate-bar .xhint{margin:0}
+html body:not(.none) #frameTextPart{background:var(--panel-2); border-radius:10px; padding:14px}
+html body:not(.none) #frameTextList > li.plate{display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:0 0 8px; cursor:pointer}
+html body:not(.none) #frameTextList > li.plate.sel{border-color:#E05A2B}
+.plate .pw{flex:1; min-width:0; font-size:16px; font-weight:600; letter-spacing:.04em; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.plate .ps{font-size:12px; color:var(--muted); text-align:right; line-height:1.35}
+html body:not(.none) .icon-more{display:none}
+html body:not(.none) #extrasBlock :is(#routeBlock, #frameBlock).block.x-box{padding:0 !important; margin-top:8px !important}
+html body:not(.none) #routeBlock.x-box #findGpx{display:none}
+html body:not(.none) #frameBlock .plate-bar #addFrameText{background:#fff !important; border:1px solid var(--line) !important; color:var(--ink) !important; box-shadow:none !important; height:auto !important}
+html body:not(.none) #frameBlock .plate-bar #addFrameText b{color:#E05A2B}
 html body:not(.none) #extrasBlock #iconsBlock.block.x-box{padding-top:2px !important;margin-top:0 !important}
 html body:not(.none) #iconsBlock.x-box #iconList{margin-top:0}
 html body:not(.none) #iconsBlock .icon-more{display:inline-block;margin:8px 0 0;padding:0;border:0;background:none;font:600 14px Archivo,system-ui,sans-serif;color:var(--accent);cursor:pointer}
@@ -6439,25 +6470,25 @@ function removeTextPiece(id) {
   renderTextList(); queueFrame(); noteSoon();
   toast("Text removed.", false, undoAction());
 }
+/* (31 Dec, option C) Each line of frame text written out in its own font, with its side and size;
+   tap it to edit it in the window over the model (where it can also be removed). */
 function renderTextList() {
   const ul = $("frameTextList"); if (!ul) return;
   syncAddButton();
   ul.innerHTML = "";
   const names = SIDE_NAMES[sideCount()];
   frameTexts.forEach((ft, k) => {
-    const li = document.createElement("li"); if (ft.id === selTextId) li.className = "sel";
-    const nm = document.createElement("div"); nm.className = "dn";
-    nm.textContent = "Custom text " + (k + 1) + ": " + (ft.text || "Click to edit");
-    const sm = document.createElement("small");
-    sm.textContent = (names[ft.side] || "Front") + "\u00a0\u00a0 " + ft.pt + " pt\u00a0\u00a0 "
-                   + FONTS[ft.font][0];
-    nm.append(sm);
-    const edit = document.createElement("button"); edit.className = "ghost"; edit.textContent = "Edit";
-    edit.setAttribute("aria-label", "Edit custom text " + (k + 1));
-    // the row and its button do the same thing: open this piece's window, where it can also be removed
-    edit.addEventListener("click", (e) => { e.stopPropagation(); selectText(ft.id); openTextPopup(ft.id); });
-    li.addEventListener("click", () => { selectText(ft.id); openTextPopup(ft.id); });
-    li.append(nm, edit, binButton("Remove custom text " + (k + 1), () => removeTextPiece(ft.id))); ul.append(li);
+    const li = document.createElement("li"); li.className = "plate" + (ft.id === selTextId ? " sel" : "");
+    li.tabIndex = 0; li.setAttribute("role", "button"); li.setAttribute("aria-label", "Edit custom text " + (k + 1));
+    const w = document.createElement("span"); w.className = "pw"; w.textContent = ft.text || "Click to edit";
+    w.style.fontFamily = "'" + FONTS[ft.font][0] + "', sans-serif";
+    const sm = document.createElement("span"); sm.className = "ps";
+    sm.append(names[ft.side] || "Front", document.createElement("br"), ft.pt + " pt");
+    li.append(w, sm);
+    const go = () => { selectText(ft.id); openTextPopup(ft.id); };
+    li.addEventListener("click", go);
+    li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    ul.append(li);
   });
 }
 function selectText(id) {
@@ -8148,28 +8179,51 @@ $("routeWinDelete").addEventListener("click", clearRoute);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("routeWin").hidden) { e.preventDefault(); closeRoutePopup(); }
 });
-/* One row at the foot of the Route section, the way added text and icons have theirs: the route,
-   named, with its measurements, and Edit opening the window — the row itself does the same. */
+/* (31 Dec, Scott's option C) Under the GPX route row: the route itself. Its name, its height along the
+   way drawn as a profile, the three numbers that matter, and two buttons: Edit the route (the window
+   over the model) and Change route (another file). */
+function routeProfileSVG(r, w, h) {
+  const pts = (r && r.segs ? r.segs.flat() : []).filter((p) => isFinite(p[2]));
+  if (pts.length < 2) return "";
+  const R = 6371000, rad = Math.PI / 180, xs = [0];
+  for (let i = 1; i < pts.length; i++) {             // how far along the way each point is
+    const [a, b] = [pts[i - 1], pts[i]], dl = (b[0] - a[0]) * rad, dn = (b[1] - a[1]) * rad;
+    const q = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dn / 2) ** 2;
+    xs.push(xs[i - 1] + 2 * R * Math.asin(Math.min(1, Math.sqrt(q))));
+  }
+  const L = xs[xs.length - 1] || 1, es = pts.map((p) => p[2]), lo = Math.min(...es), hi = Math.max(...es), span = Math.max(hi - lo, 1);
+  const step = Math.max(1, Math.floor(pts.length / 160)), d = [];
+  for (let i = 0; i < pts.length; i += step) d.push([xs[i] / L * w, h - 3 - (es[i] - lo) / span * (h - 8)]);
+  d.push([w, h - 3 - (es[es.length - 1] - lo) / span * (h - 8)]);
+  const line = d.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
+  return `<svg class="rc-prof" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="rcFill" x1="0" x2="0" y1="0" y2="1">`
+    + `<stop offset="0" stop-color="#E05A2B" stop-opacity=".32"/><stop offset="1" stop-color="#E05A2B" stop-opacity="0"/></linearGradient></defs>`
+    + `<path d="${line} L${w} ${h} L0 ${h}Z" fill="url(#rcFill)"/><path d="${line}" fill="none" stroke="#E05A2B" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
 function renderRouteList() {
   const ul = $("routeList"); if (!ul) return;
   ul.innerHTML = "";
   if (!route) return;
-  const li = document.createElement("li");
-  li.className = "sel";                              // the one route is always the chosen one
-  const nm = document.createElement("div"); nm.className = "dn";
-  nm.textContent = "Custom route";                   // (25 Nov) no route name here
-  const sm = document.createElement("small"); sm.className = "facts";
-  const shape = { round: "Round", rect: "Rectangular", tri: "Triangular" }[routeStyle.profile] || "";
-  // labelled, spaced apart rather than run together with dots
-  for (const [k, v] of [["Length", route.distKm ? route.distKm.toFixed(1) + " km" : ""], ["Height", routeStyle.mm + " mm"], ["Shape", shape]]) {
-    if (!v) continue; const sp = document.createElement("span"); sp.textContent = k + ": " + v; sm.append(sp);
+  const li = document.createElement("li"); li.className = "rc";
+  const nm = document.createElement("div"); nm.className = "rc-name"; nm.textContent = route.name || "Your route";
+  li.append(nm);
+  const prof = routeProfileSVG(route, 360, 64);
+  if (prof) li.insertAdjacentHTML("beforeend", prof);
+  const st = document.createElement("div"); st.className = "rc-stats";
+  for (const [k, v] of [["Distance", route.distKm ? route.distKm.toFixed(1) + " km" : ""],
+                        ["Climb", route.gain != null ? Math.round(route.gain).toLocaleString() + " m" : ""],
+                        ["Raised", routeStyle.mm + " mm"]]) {
+    if (!v) continue;
+    const d = document.createElement("div"), b = document.createElement("b"), sp = document.createElement("span");
+    b.textContent = v; sp.textContent = k; d.append(b, sp); st.append(d);
   }
-  nm.append(sm);
-  const edit = document.createElement("button"); edit.className = "ghost"; edit.textContent = "Edit";
-  edit.setAttribute("aria-label", "Edit the route");
+  li.append(st);
+  const bar = document.createElement("div"); bar.className = "rc-bar";
+  const edit = document.createElement("button"); edit.type = "button"; edit.className = "rc-btn"; edit.textContent = "Edit the route";
   edit.addEventListener("click", (e) => { e.stopPropagation(); openRouteWindow(); });
-  li.addEventListener("click", openRouteWindow);
-  li.append(nm, edit); ul.append(li);
+  const chg = document.createElement("button"); chg.type = "button"; chg.className = "rc-btn"; chg.textContent = "Change route";
+  chg.addEventListener("click", (e) => { e.stopPropagation(); $("changeRoute").click(); });
+  bar.append(edit, chg); li.append(bar); ul.append(li);
 }
 
 /* ---------- the light look: the switch ---------- */
@@ -9183,30 +9237,27 @@ function syncIconControls() {
   setPairUI("iconMM", "iconMMNum", iconStyle.mm); setPairUI("iconH", "iconHNum", iconStyle.h);
   $("iconHRow").style.opacity = iconStyle.mode === "raised" ? "" : "0.45";
 }
+/* (31 Dec, option C) The icons as tiles: tap one to edit it in the window over the model (where it can
+   be removed), or the dashed tile to add another. */
 function renderIconList() {
   const ul = $("iconList"); ul.innerHTML = "";
   icons.forEach((ic, k) => {
-    const li = document.createElement("li"); if (ic.id === selIconId) li.className = "sel";
-    li.innerHTML = iconSVG(ic, 22);
-    const nm = document.createElement("div"); nm.className = "dn";
-    nm.textContent = ICON_SHAPES[ic.shape].label + " " + (k + 1);
-    const sm = document.createElement("small");
-    sm.textContent = ic.mm + " mm\u00a0\u00a0 " + ((ic.h ?? 3) > 0 ? (ic.h ?? 3) + " mm proud" : "level with the ground");
-    nm.append(sm);
-    const name = nm.firstChild.textContent;
-    const edit = document.createElement("button"); edit.className = "ghost"; edit.textContent = "Edit";
-    edit.setAttribute("aria-label", "Edit " + name);
-    edit.addEventListener("click", (e) => { e.stopPropagation(); selectIcon(ic.id); openIconWindow(ic.id); });
-    const del = binButton("Remove " + name, () => {
-      pushUndo("Remove icon");
-      const i = icons.findIndex((x) => x.id === ic.id); icons.splice(i, 1);
-      if (selIconId === ic.id) selIconId = null;
-      if (typeof popIconId !== "undefined" && popIconId === ic.id) closeIconPopup();
-      iconsChanged(); toast("Icon removed.", false, undoAction());
-    });
-    li.addEventListener("click", () => { selectIcon(ic.id); openIconWindow(ic.id); });
-    li.append(nm, edit, del); ul.append(li);
+    const li = document.createElement("li"); li.className = "chip" + (ic.id === selIconId ? " sel" : "");
+    const name = ICON_SHAPES[ic.shape].label + " " + (k + 1);
+    li.tabIndex = 0; li.setAttribute("role", "button"); li.setAttribute("aria-label", "Edit " + name); li.title = name;
+    li.innerHTML = iconSVG(ic, 24);
+    const go = () => { selectIcon(ic.id); openIconWindow(ic.id); };
+    li.addEventListener("click", go);
+    li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    ul.append(li);
   });
+  if (icons.length < MAX_ICONS) {
+    const add = document.createElement("li"); add.className = "chip add"; add.tabIndex = 0; add.setAttribute("role", "button");
+    add.setAttribute("aria-label", "Add another icon"); add.title = "Add another icon"; add.textContent = "+";
+    add.addEventListener("click", () => $("addIcon").click());
+    add.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("addIcon").click(); } });
+    ul.append(add);
+  }
 }
 /* a change to the controls restyles the selected icon (if any) and future ones */
 function iconControlChanged() {
@@ -11922,8 +11973,12 @@ placeExtras();                                       // icons belong to the 3D s
   $("frameBlock").querySelector(":scope > h2").append($("addFrameText"));
   placeExtras();                                     // what's added from the tiles sits right under them, then Look
   $("snowTile").after($("snowLine"));                // (21 Dec) the snow line opens under Snow, as the frame's text does under Frame
-  const more = document.createElement("button"); more.type = "button"; more.className = "icon-more"; more.textContent = "+ Add another icon";
-  more.addEventListener("click", () => ai.click()); $("iconList").after(more);
+  // (31 Dec, option C) a line under the icon tiles; the dashed tile adds one. The frame's lines end with
+  // a hint and the Add text button side by side
+  const ih = document.createElement("p"); ih.className = "xhint"; ih.textContent = "Tap an icon to edit it"; $("iconList").after(ih);
+  const fbar = document.createElement("div"); fbar.className = "plate-bar";
+  const fh = document.createElement("span"); fh.className = "xhint"; fh.textContent = "Tap the words to edit them";
+  fbar.append(fh, $("addFrameText")); $("frameTextList").after(fbar);
   const so = $("sizeOut"); if (so) { so.classList.add("relief-size"); $("shapeBlock").append(so); }   // the model's size, under the Relief bar
   syncFrameBtn(); syncAddIcon(); syncFindPanels();
 })();
