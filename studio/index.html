@@ -8420,7 +8420,18 @@ function catmullRomClosed(pts, k) {                // same curve, but wrapping r
   }
   return out;
 }
-function sweepRoute(run, profileKey, r, groundY) {
+/* (1 Jan) drop (model units) carries the profile straight down that far before sweeping: the outline of
+   the profile and its copy lower down (they're all convex). One sweep of that is the route carried down
+   to the ground, which the print file used to make by joining seven stacked copies of the route: the
+   slowest step of the whole file (about 60% of an Expedition's 25 s). */
+function droppedProfile(pts, d) {
+  const all = pts.concat(pts.map(([x, y]) => [x, y - d])).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], hi = [];
+  for (const p of all) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 1e-12) lo.pop(); lo.push(p); }
+  for (let i = all.length - 1; i >= 0; i--) { const p = all[i]; while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 1e-12) hi.pop(); hi.push(p); }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));   // anticlockwise, like the profiles themselves
+}
+function sweepRoute(run, profileKey, r, groundY, drop) {
   const P0 = [];
   let last = null;
   for (const q of run) { if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < r * 0.8) continue; P0.push(q); last = q; }
@@ -8431,7 +8442,8 @@ function sweepRoute(run, profileKey, r, groundY) {
   if (closed) while (P0.length > 3 && Math.hypot(P0[P0.length - 1][0] - P0[0][0], P0[P0.length - 1][1] - P0[0][1]) < r * 0.8) P0.pop();
   let P = closed ? catmullRomClosed(P0, 3) : catmullRom2D(P0, 3);
   if (P.length > 6000) P = P.filter((_, i) => i % Math.ceil(P.length / 6000) === 0 || i === P.length - 1);
-  const prof = PROFILES[profileKey] || PROFILES.round, m = prof.pts.length;
+  const prof0 = PROFILES[profileKey] || PROFILES.round;
+  const prof = drop > 0 ? Object.assign({}, prof0, { pts: droppedProfile(prof0.pts, drop / r) }) : prof0, m = prof.pts.length;
   const N = P.length;
   const rings = P.map((q, i) => {
     const a = closed ? P[(i - 1 + N) % N] : P[Math.max(0, i - 1)], b = closed ? P[(i + 1) % N] : P[Math.min(N - 1, i + 1)];
@@ -10170,11 +10182,12 @@ function frameSolid(S, W, t, Ht, d, staples = true) {   // (staples false: the f
   }
   parts.push(...frameTextBlocks(S, W, t, Ht));
   let m = unionOf(S, parts);
-  for (const p of pinPlaces(W, t)) {
-    m = S(m.subtract(pinCutter(S, p.x, p.y, p.dir)));
-    m = S(m.subtract(stopLines(S, p.x, p.y, p.dir, p.inLen, p.outLen)));
-  }
-  if (staples && staplesOn(W)) for (const q of staplePlaces(W, t)) m = S(m.subtract(stapleCutter(S, q)));
+  // (1 Jan) every pin's hole and line, and every staple's pocket, in one cut: one at a time, each cut
+  // went through the whole frame (16 pins on the Expedition) and it took seconds
+  const cuts = [];
+  for (const p of pinPlaces(W, t)) cuts.push(pinCutter(S, p.x, p.y, p.dir), stopLines(S, p.x, p.y, p.dir, p.inLen, p.outLen));
+  if (staples && staplesOn(W)) for (const q of staplePlaces(W, t)) cuts.push(stapleCutter(S, q));
+  if (cuts.length) m = S(m.subtract(unionOf(S, cuts)));
   return m;
 }
 /* ---------- staples: join framed models side by side ----------
@@ -10303,7 +10316,10 @@ function modelSolid(S, data, W, z0, baseMM, mmPerM, liftMM, withFrame, t, cells)
       const gEdge = g(z0 + R.minEdge);
       if (gEdge > -R.depth) m = S(m.subtract(prismOf(S, S(outlineCS(S, W, 1).subtract(outlineCS(S, W, gEdge))), zLow, z0 + R.minEdge + 0.01)));
     } else {
-      for (const p of pinPlaces(W, t)) if (p.kind === "model" || isExpedition(W)) m = S(m.subtract(pinCutter(S, p.x, p.y, p.dir)));
+      // (1 Jan) every pin's hole in one cut: each cut goes through the whole ground, so 16 of them one by one
+      // (the Expedition's) cost seconds; the holes are apart, so joining them first is cheap
+      const cutters = pinPlaces(W, t).filter((p) => p.kind === "model" || isExpedition(W)).map((p) => pinCutter(S, p.x, p.y, p.dir));
+      if (cutters.length) m = S(m.subtract(unionOf(S, cutters)));
     }
   }
   return m;
@@ -10710,6 +10726,7 @@ function routeFoot(S, paths, hw, roundEnds) {
 }
 /* The route as part of the model: the swept route less the ground it stands on, so it starts at the
    ground's surface and rises as high as it always has, with nothing cut into the model. */
+const ROUTE_DROP_MM = 2.4;                           // how far the route is carried down to meet the ground
 function routeRaised(S, ground, sweeps, z0) {
   const paths = sweeps.map((sw) => ({ P: sw.pathMM, closed: sw.closed })), hw = sweeps[0].hwMM;
   const foot = routeFoot(S, paths, hw + 0.05, true);
@@ -10721,7 +10738,8 @@ function routeRaised(S, ground, sweeps, z0) {
        stand a little clear of it. Carried straight down (up to 2.4 mm, inside its own footprint) and
        then trimmed to the ground, it sits on the ground all the way across, its top where it was. */
     const sw = unionOf(S, sweeps.map((w) => solidOf(S, w.tris)));
-    const down = unionOf(S, [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4].map((d) => S(sw.translate([0, 0, -d]))));
+    const down = sweeps.every((w) => w.dropped) ? sw     // (1 Jan) swept carried down already
+      : unionOf(S, [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4].map((d) => S(sw.translate([0, 0, -d]))));
     shown = S(S(down.intersect(prismOf(S, routeFoot(S, paths, hw, false), z0 - 1, z0 + 1e4))).subtract(A));
   } catch (e) { shown = S(S(A.translate([0, 0, hw])).subtract(A)); }   // or a band following the ground, as tall as half its width
   const bits = shown.decompose().map(S).filter((c) => c.volume() > 0.01);
@@ -10816,12 +10834,13 @@ async function buildPrintFile(opts) {
       say(true, "Raising the route…", 40); await new Promise((r) => setTimeout(r, 20));
       const rad = Math.max(0.05, routeStyle.mm * (WORLD / W) / 2), sweeps = [];
       for (const run of routeRuns(data.bounds)) {
-        const sw = sweepRoute(run, routeStyle.profile, rad, G.groundY);
+        // (1 Jan) swept already carried down ROUTE_DROP_MM, in one go (see droppedProfile)
+        const sw = sweepRoute(run, routeStyle.profile, rad, G.groundY, ROUTE_DROP_MM * (WORLD / W));
         if (!sw) continue;
         const tris = [];
         for (let i = 0; i < sw.pos.length; i += 3) tris.push(...toSTL(sw.pos[i], sw.pos[i + 1], sw.pos[i + 2]));
         orientOutward(tris);
-        sweeps.push({ tris, closed: sw.closed, hwMM: routeStyle.mm / 2, pathMM: sw.path.map((q) => toSTL(q[0], 0, q[1]).slice(0, 2)) });
+        sweeps.push({ tris, dropped: true, closed: sw.closed, hwMM: routeStyle.mm / 2, pathMM: sw.path.map((q) => toSTL(q[0], 0, q[1]).slice(0, 2)) });
       }
       if (sweeps.length) {
         /* (14 Dec) The route is printed as part of the model, not as a piece that clicks into a groove:
@@ -11490,7 +11509,8 @@ setInterval(() => {
   if (document.hidden || finishing || !current || !three || !three.geom || window.__busy > 0 || $("panelView").hidden) return;
   let sig; try { sig = buildSig(); } catch (e) { return; }
   if (sig !== idle.sig || idle.data !== current) { idle = { sig, data: current, since: Date.now() }; return; }
-  if (Date.now() - idle.since >= 3000 && !(prebuilt && prebuilt.sig === sig && prebuilt.data === current)) startPrebuild();
+  // (1 Jan) 1.5 s of stillness is enough to start: the file is then usually ready before Add to basket is pressed
+  if (Date.now() - idle.since >= 1500 && !(prebuilt && prebuilt.sig === sig && prebuilt.data === current)) startPrebuild();
 }, 1000);
 $("buyBtn").addEventListener("click", openOrder);
 /* (21 Dec) The running total on the button: "Add to basket  £69.00", the price in a softer colour, priced exactly as the order
