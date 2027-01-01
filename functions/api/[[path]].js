@@ -64,6 +64,7 @@
        PUT  /api/admin/settings            { settings } saves this site's.
        POST /api/admin/copy                { section } (or "all"): Live only, copies that section from Preview.
        POST /api/admin/test-email          { email }: a test of one email, to you alone.
+       POST /api/admin/parts-file          (1 Jan) { pins, staples }: a print file of that many, emailed to you.
        GET  /api/admin/history             the history of saves and copies, newest first (?before=<key> for more).
        GET  /api/admin/orders/<id>/files   an order's print-file links, for /admin/combine/ to join in the browser.
        GET  /api/admin/orders              (4 Dec) paid orders, newest first, for the Orders tab.
@@ -74,6 +75,7 @@
                                            since they went in the basket (and so can't be checked out).
      The admin ones need Cloudflare Access's signed pass for ADMIN_EMAIL, checked here as well as at the door. */
 import { PRICING, itemFromDesign, priceItem, priceCart, money, staplesFor, deliveryName } from "../../order-pricing.js";
+import { partsFile3MF, PARTS_MAX } from "../../parts-file.js";
 import { DEFAULT_SETTINGS, SECTIONS, sanitise, publicView, applyToPricing, sameSections, copySections, unavailableIn, checkSettings, emailSetting, emailWords, EMAILS, describeChanges } from "../../site-settings.js";
 
 const MAX_MODEL = 80 * 1024 * 1024, MAX_PREVIEW = 3 * 1024 * 1024;
@@ -1093,6 +1095,26 @@ async function testEmail(env, origin, key) {
     tag(signupNotePlain("sam@example.com", "Sam", "website", "42")), "test sign-up note");
   return ok ? json({ ok: true, sentTo: "your inbox" }) : fail(502, "Resend didn't send it. Please try again in a minute.");
 }
+/* (1 Jan) Pins and staples aren't in each model's print file any more: they're the same for every model,
+   so Scott prints them in batches. The admin page asks for so many of each and the file is emailed to
+   him (ORDER_EMAIL_TO), made here from the shapes in parts-file.js. */
+export async function sendPartsFile(env, body) {
+  const want = (k) => { const n = Number(body[k]); return Number.isInteger(n) && n >= 0 && n <= PARTS_MAX ? n : null; };
+  const pins = want("pins"), staples = want("staples");
+  if (pins === null || staples === null) return fail(400, "Ask for between 0 and " + PARTS_MAX + " of each.");
+  if (!pins && !staples) return fail(400, "Ask for at least one pin or staple.");
+  if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_TO) return fail(503, "Emails aren't set up on this site (RESEND_API_KEY and ORDER_EMAIL_TO).");
+  const f = partsFile3MF({ pins, staples });
+  let bin = ""; for (let i = 0; i < f.bytes.length; i += 0x8000) bin += String.fromCharCode(...f.bytes.subarray(i, i + 0x8000));
+  const what = [pins ? pins + (pins === 1 ? " pin" : " pins") : "", staples ? staples + (staples === 1 ? " staple" : " staples") : ""].filter(Boolean).join(" and ");
+  const html = `<div style="font:400 15px/23px Archivo,Helvetica,Arial,sans-serif;color:#0F1C24"><p style="margin:0 0 12px">Here's your print file: <b>${esc(what)}</b>, laid out on a 256 mm bed.</p>`
+    + `<p style="margin:0;color:#5B6673">Pins print best in the frame's colour. Open the file in Bambu Studio and it's ready to slice.</p></div>`;
+  const r = await resendPost(env, { from: env.ORDER_EMAIL_FROM || "misogimodel orders <orders@send.misogimodel.com>", to: [env.ORDER_EMAIL_TO],
+    subject: "Print file: " + what, html, text: "Here's your print file: " + what + ", laid out on a 256 mm bed.",
+    attachments: [{ filename: f.name, content: btoa(bin) }] });
+  if (!r.ok) { let why = ""; try { why = (await r.json()).message || ""; } catch (e) { /* no detail */ } return fail(502, "The email didn't send" + (why ? ": " + why : ".")); }
+  return json({ sent: true, pins, staples, file: f.name, bytes: f.bytes.length, to: env.ORDER_EMAIL_TO });
+}
 /* ---- the history: every save and copy on either site's admin page, kept in the ORDERS bucket under
    audit/, one small file each. The file names count down with time, so listing them gives the newest
    first. Each holds when, which site, who (the Cloudflare Access sign-in), what was done, the changes
@@ -1527,6 +1549,10 @@ async function adminRoute(request, env, parts, m, wait) {
     let n = 0;
     for (const id of ids) { const o = await readJSON(env, orderKey(id)); if (o && o.feedback && o.feedback.rating && !o.feedback.seen) { o.feedback.seen = true; await writeJSON(env, orderKey(id), o); n++; } }
     return json({ seen: n });
+  }
+  if (parts[1] === "parts-file" && parts.length === 2 && m === "POST") {   // (1 Jan) pins and staples, printed in batches
+    let body; try { body = await request.json(); } catch (e) { body = {}; }
+    return sendPartsFile(env, body || {});
   }
   if (parts[1] === "test-email" && parts.length === 2 && m === "POST") {
     let body; try { body = await request.json(); } catch (e) { body = {}; }

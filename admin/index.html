@@ -284,6 +284,13 @@ aside .lbl:first-of-type{margin-top:4px}
 .of input{background-image:none;padding-right:12px}
 .ord-f{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}.ord-f .p{padding:6px 12px;border-radius:999px;border:1px solid var(--line);font:inherit;font-weight:600;font-size:13px;background:#fff;cursor:pointer}
 .ord-f .p.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* (1 Jan) Pins and staples: ask for a batch print file */
+.pc{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--panel-2,#F2F4F8);border-radius:10px;padding:12px 14px;margin:0 0 14px}
+.pc-t{display:flex;flex-direction:column;gap:2px;min-width:220px;flex:1}.pc-t b{font-size:14px}.pc-t span{font-size:12.5px;color:var(--muted)}
+.pc-r{display:flex;align-items:flex-end;gap:10px}
+.pc-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.pc-f input{width:76px;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;color:var(--ink);box-sizing:border-box}
+.pc .btn{height:36px}
 .ord{border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden}
 .ord-h{display:grid;grid-template-columns:78px minmax(0,1fr) 84px var(--stw,120px) 156px;gap:16px;align-items:center;padding:12px 14px}
 .ord-pics{position:relative;width:70px;height:70px}.ord-pics img{position:absolute;border-radius:10px;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.12);box-sizing:border-box;background:#E9E4DA}
@@ -687,6 +694,7 @@ function renderOrders() {
   const sortSel = el("select", { id: "ordSort", onchange: (e) => { ords.sort = e.target.value; renderOrders(); } }, el("option", { value: "new" }, "Newest first"), el("option", { value: "old" }, "Oldest first")); sortSel.value = ords.sort;
   sec.replaceChildren(el("div", { class: "hd" }, el("h2", {}, "Orders")),
     el("p", { class: "sub" }, "Paid orders, newest first. Change an order's step as you go: the Google sheet follows. Marking it posted emails the customer."),
+    partsCard(),
     el("div", { class: "of" }, search, fbSel, sortSel),
     el("div", { class: "ord-f" }, chips.map(([k, t, f]) => el("button", { class: "p" + (chip[0] === k ? " on" : ""), "data-filter": k, onclick: () => { ords.filter = k; renderOrders(); } }, t + " (" + found.filter(f).length + ")"))),
     ...(ords.err ? [el("p", { class: "sub ord-err" }, "Couldn't load the orders: " + ords.err)]
@@ -1463,6 +1471,29 @@ function markCopies(wrong) {
     const v = inp.value.trim().toLowerCase(), key = inp.closest("[data-email]").dataset.email, list = (work.emails[key].copy || []).map((a) => String(a).trim().toLowerCase());
     inp.classList.toggle("bad", !S.EMAIL_RE.test(v) || list.indexOf(v) !== +inp.dataset.copy);
   }
+}
+/* (1 Jan) Pins and staples aren't in each model's print file: they're the same for every model, so they're
+   printed in batches. Say how many and the file is emailed to you (the order sheet's Loose parts says
+   how many each order needs). */
+const partsAsk = { pins: 24, staples: 8 };
+function partsCard() {
+  const box = (k, label) => el("label", { class: "pc-f" }, el("span", {}, label),
+    el("input", { type: "number", min: 0, max: 300, step: 1, value: partsAsk[k], id: "parts-" + k, "aria-label": label,
+      oninput: (e) => { partsAsk[k] = e.target.value; } }));
+  const go = el("button", { class: "btn p", id: "partsSend", type: "button", onclick: (e) => sendParts(e.currentTarget) }, "Email me the file");
+  return el("div", { class: "pc" },
+    el("div", { class: "pc-t" }, el("b", {}, "Pins and staples"), el("span", {}, "Printed in batches, not in each model's file. Each order's Loose parts says how many it takes.")),
+    el("div", { class: "pc-r" }, box("pins", "Pins"), box("staples", "Staples"), go));
+}
+async function sendParts(btn) {
+  const n = (k) => { const v = Number(partsAsk[k]); return Number.isInteger(v) && v >= 0 && v <= 300 ? v : null; };
+  const pins = n("pins"), staples = n("staples");
+  if (pins === null || staples === null) { toast("Between 0 and 300 of each."); return; }
+  if (!pins && !staples) { toast("Ask for at least one pin or staple."); return; }
+  btn.disabled = true; const was = btn.textContent; btn.textContent = "Sending…";
+  try { const r = await send("POST", "/api/admin/parts-file", { pins, staples }); toast("Sent to " + (r.to || "your inbox") + ": " + r.file); }
+  catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = was;
 }
 async function sendTest(key, btn) {
   btn.disabled = true; const was = btn.textContent; btn.textContent = "Sending…";
