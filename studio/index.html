@@ -965,6 +965,12 @@ body:not(.mode-view) #snowPick, body:not(.mode-view) #treePick{display:none}
   filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); transition:transform .15s ease}
 #northArrow[hidden]{display:none}
 #northArrow{display:none}   /* retired from the Location Adjust map; its wiring stays */
+/* (31 Dec) turn the area a quarter: bottom left of the map, the angle between the buttons */
+.turn-ctl{position:absolute; left:10px; bottom:10px; z-index:800; display:flex; align-items:center; background:#fff; border-radius:8px; box-shadow:0 1px 4px rgba(0,0,0,.3); padding:0 2px}
+.turn-ctl button{width:32px; height:32px; display:grid; place-items:center; border:0; background:transparent; color:#0F1C24; cursor:pointer; padding:0; border-radius:6px}
+.turn-ctl button:hover{background:#F2F4F8}
+.turn-ctl button:focus-visible{outline:2px solid #E05A2B; outline-offset:1px}
+.turn-ctl #rotAngle{font-size:12px; font-weight:600; min-width:36px; text-align:center; color:#0F1C24; font-variant-numeric:tabular-nums}
 #northArrow{filter:drop-shadow(0 0 2px rgba(0,0,0,.55))}
 #northArrow:hover .needle{fill:#FFF1BE}
 #northArrow:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
@@ -6748,9 +6754,29 @@ function restoreFrameTexts(F) {
 
 /* ---------- rotation ---------- */
 function updateRotReadout() {
-  const b = ((sel.rot % 360) + 360) % 360;
-  void b;                                            // the angle shows on the map, not in a panel
+  const b = ((Math.round(sel.rot || 0) % 360) + 360) % 360;
+  const out = document.getElementById("rotAngle");   // (31 Dec) between the turn buttons, bottom left of the map
+  if (out) out.textContent = b + "\u00b0";
 }
+/* (31 Dec, Scott's option C) Turn the area a quarter at a time: two buttons bottom left of the map, the
+   angle between them. The same as dragging the ring round, so the model rebuilds the same way. */
+const turnArea = (deg) => setRotation(((Math.round(sel.rot || 0) + deg + 180) % 360 + 360) % 360 - 180);
+function addTurnControl() {
+  if (typeof map === "undefined" || !map || $("rotCW")) return;
+  const ccw = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 1 1 1.5 8"/><path d="M4 4v5h5"/></svg>';
+  const cw = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9a8 8 0 1 0-1.5 8"/><path d="M20 4v5h-5"/></svg>';
+  const box = document.createElement("div"); box.className = "turn-ctl";
+  box.innerHTML = `<button type="button" id="rotCCW" title="Turn 90\u00b0 anticlockwise" aria-label="Turn the area 90 degrees anticlockwise">${ccw}</button>`
+    + `<span id="rotAngle" aria-live="polite">0\u00b0</span>`
+    + `<button type="button" id="rotCW" title="Turn 90\u00b0 clockwise" aria-label="Turn the area 90 degrees clockwise">${cw}</button>`;
+  // the map underneath mustn't take these clicks as drags, zooms or double-click zooms
+  for (const ev of ["pointerdown", "mousedown", "touchstart", "dblclick", "wheel", "click"]) box.addEventListener(ev, (e) => e.stopPropagation());
+  box.querySelector("#rotCCW").addEventListener("click", () => turnArea(-90));
+  box.querySelector("#rotCW").addEventListener("click", () => turnArea(90));
+  (map.getContainer ? map.getContainer() : $("map")).append(box);
+  updateRotReadout();
+}
+setTimeout(addTurnControl, 0);   // once the rest of the page's code has run (adding a control redraws the map)
 function setRotation(v) {
   sel.rot = Math.round(clamp(v, -180, 180));
   updateRotReadout();
