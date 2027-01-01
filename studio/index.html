@@ -10806,6 +10806,26 @@ function treesSolid(S, toSTL, k) {
   return unionOf(S, pieces);
 }
 
+/* (1 Jan) What the last print file made and hasn't changed since is kept and used again: the ground (with
+   its top colours), the raised route, and the frame with its pins and staples. Each is kept under a key
+   made of everything it's built from, so it's only reused when it would come out the same; a kept part
+   never goes stale, it just isn't used. The background build, after a small change (a word on the frame,
+   the route's thickness), then only makes what changed. Lives in the worker between builds, and on the
+   page when the file is made there. */
+const PRINT_CACHE = { ground: null, route: null, frame: null };
+function numsHash(a) {                               // a quick fingerprint of a long list of numbers
+  if (!a) return "none";
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < a.length; i++) { const v = Math.round((+a[i] || 0) * 1000); h = Math.imul(h ^ (v & 0xffff), 16777619) >>> 0; h = Math.imul(h ^ (v >>> 16), 16777619) >>> 0; }
+  return a.length + ":" + h.toString(36);
+}
+const safeJSON = (v) => { try { return JSON.stringify(v); } catch (e) { return String(Math.random()); } };   // unreadable: never matches
+function keepManifold(slot, key, value) {            // value: a Manifold, or an array of { solid } (kept outside the build's scope)
+  const old = PRINT_CACHE[slot];
+  const free = (x) => { try { x && x.delete && x.delete(); } catch (e) { /* gone */ } };
+  if (old) { free(old.solid); (old.parts || []).forEach((tp) => free(tp.solid)); }
+  PRINT_CACHE[slot] = value ? Object.assign({ key }, value) : null;
+}
 async function buildPrintFile(opts) {
   const as3mf = opts && opts.format === "3mf";
   const say = opts && opts.quiet ? () => {} : progress;   // quiet: made in the background, no cover over the page
@@ -10827,8 +10847,16 @@ async function buildPrintFile(opts) {
     say(true, "Colouring the top…", 22); await new Promise((r) => setTimeout(r, 20));
     const plan = await topPlan(data, W), cells = plan && cellColours(plan, data);   // colour 1 throughout, the others on the top 1 mm
     say(true, "Shaping the ground…", 30); await new Promise((r) => setTimeout(r, 20));
-    let model = modelSolid(S, data, W, z0, baseMM, G.hScale * k, (G.lift || 0) * k, withFrame, t, cells);
-    const tops = cells ? topParts(S, data, W, z0, baseMM, G.hScale * k, (G.lift || 0) * k, cells, plan) : [];
+    const groundKey = safeJSON({ W, z0, baseMM, mm: G.hScale * k, lift: (G.lift || 0) * k, withFrame, t, outline: modelOutline, n: data.n, min: data.min,
+      grid: numsHash(data.grid), cells: cells ? numsHash(cells) : null, plan, pins: withFrame ? pinPlaces(W, t) : null, back: backTextLayout(W), misogi: isMisogi() });
+    let model, tops;
+    const gc = PRINT_CACHE.ground;
+    if (gc && gc.key === groundKey) { model = gc.solid; tops = gc.parts.map((tp) => Object.assign({}, tp)); }   // (1 Jan) as the last build made it
+    else {
+      model = modelSolid(S, data, W, z0, baseMM, G.hScale * k, (G.lift || 0) * k, withFrame, t, cells);
+      tops = cells ? topParts(S, data, W, z0, baseMM, G.hScale * k, (G.lift || 0) * k, cells, plan) : [];
+      keepManifold("ground", groundKey, { solid: model.translate([0, 0, 0]), parts: tops.map((tp) => Object.assign({}, tp, { solid: tp.solid.translate([0, 0, 0]) })) });
+    }
     let routePiece = null;
     if ($("stlRoute").checked && route) {             // the route is part of the model, raised on its ground
       say(true, "Raising the route…", 40); await new Promise((r) => setTimeout(r, 20));
@@ -10845,8 +10873,14 @@ async function buildPrintFile(opts) {
       if (sweeps.length) {
         /* (14 Dec) The route is printed as part of the model, not as a piece that clicks into a groove:
            just the route as it shows, standing on the ground at the height it always had. */
-        const piece = routeRaised(S, [model, ...tops.map((tp) => tp.solid)], sweeps, z0);
-        routePiece = piece && (modelOutline === "square" ? piece : S(piece.intersect(prismOf(S, outlineCS(S, W), z0 - 1, z0 + 1e4))));
+        const routeKey = groundKey + "|" + safeJSON({ style: routeStyle, outline: modelOutline, sw: sweeps.map((w) => [numsHash(w.tris), w.closed, numsHash(w.pathMM.flat())]) });
+        const rc = PRINT_CACHE.route;
+        if (rc && rc.key === routeKey) routePiece = rc.solid;          // (1 Jan) as the last build made it
+        else {
+          const piece = routeRaised(S, [model, ...tops.map((tp) => tp.solid)], sweeps, z0);
+          routePiece = piece && (modelOutline === "square" ? piece : S(piece.intersect(prismOf(S, outlineCS(S, W), z0 - 1, z0 + 1e4))));
+          keepManifold("route", routeKey, routePiece ? { solid: routePiece.translate([0, 0, 0]) } : null);
+        }
       }
     }
     const extras = [];                               // the parts that ride on the ground: roads, paths, route, icons
@@ -10921,7 +10955,13 @@ async function buildPrintFile(opts) {
       for (const ip of iconPieces) routeGroups.push({ name: "icon " + ip.n, bodies: ip.bodies.map((b) => ({ name: "icon " + ip.n + " " + b.role, tris: trisOf(b.solid), colour: b.colour })) });
     }
     groups.push(...routeGroups);
-    if (withFrame) {
+    const frameKey = withFrame ? safeJSON({ W, t, Ht, fv: frameVals, outline: modelOutline, texts: frameTexts, finish: $("frameColour").value, frameColour,
+      pins: pinPlaces(W, t), staples: staplesOn(W) ? staplePlaces(W, t) : null, ns: stapleCount(W), pieces: frameInPieces(), wrap: frameInPieces() ? frameWrap(W) : 0 }) : null;
+    const fc = PRINT_CACHE.frame;
+    if (withFrame && fc && fc.key === frameKey) {      // (1 Jan) the frame, its pins and staples as the last build made them
+      groups.push(...fc.groups.map((g) => ({ name: g.name, bodies: g.bodies.map((b) => ({ name: b.name, tris: b.tris, colour: b.colour })) })));
+    } else if (withFrame) {
+      const first = groups.length;
       say(true, "Making the frame…", 72); await new Promise((r) => setTimeout(r, 20));
       const frame = frameSolid(S, W, t, Ht, frameVals.d), ink = FINISH[$("frameColour").value][1].toUpperCase();
       // the lettering stands above the frame's top: that part prints in the lettering's own colour
@@ -10942,6 +10982,7 @@ async function buildPrintFile(opts) {
         groups.push({ name: "staples", bodies: [...Array(ns).keys()].map((i) => ({ name: "staple " + (i + 1), colour: frameColour,
           tris: st.map((v, j) => (j % 3 === 0 ? v + i * sg : v)) })) });
       }
+      PRINT_CACHE.frame = { key: frameKey, groups: groups.slice(first).map((g) => ({ name: g.name, bodies: g.bodies.map((b) => ({ name: b.name, tris: b.tris, colour: b.colour })) })) };
     }
     } finally { S.free(); }
     // as they fit together, for checking; then laid out apart on the bed for printing
@@ -11319,7 +11360,7 @@ function pwAsk(msg, ms) {
 // a copy of a value the worker can be sent: drawings as pictures; the page's own objects (map, 3D view) left out
 // big drawings kept on the terrain to save redrawing: the worker draws its own rather than be sent them
 const PW_REDRAW = new Set(["_surfaceCache", "_shadeCache", "_reliefCache"]);
-const PW_SKIP = new Set(["three", "map", "PW", "prebuilt", "finishing", "idle", "manifoldLib", "vtCache", "tileDB",
+const PW_SKIP = new Set(["three", "map", "PW", "prebuilt", "finishing", "idle", "manifoldLib", "vtCache", "tileDB", "PRINT_CACHE",
   "lastStl", "grainSheets"]);                      // the last file made, and a cache of drawings: the worker makes its own
 function pwCopy(v, memo, jobs) {
   if (v === null || typeof v !== "object") return typeof v === "function" || typeof v === "symbol" ? undefined : v;
